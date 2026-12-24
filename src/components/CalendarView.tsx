@@ -252,7 +252,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
       </div>
 
       {/* Scenic Glass Stage with 4 seasonal backdrops (compact mobile fit -> full width without awkward split) */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/20 bg-[#121A26] p-2.5 text-white shadow-xl [contain:layout_paint] sm:rounded-[2rem] sm:p-6">
+      <div className="relative overflow-hidden rounded-3xl border border-white/20 bg-[#121A26] p-2.5 text-white shadow-xl sm:rounded-[2rem] sm:p-6">
         {SEASONAL_BACKDROPS.map((bg, idx) => (
           <img
             key={bg.src}

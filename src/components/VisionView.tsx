@@ -902,25 +902,20 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         />
       </section>
 
-      {/* Affirmations & Manifest Glass Canvas (5 Vietnamese handwriting fonts — zero blur blobs) */}
+      {/* Affirmations & Manifest Glass Canvas (single clean layer avoids Android GPU tile banding) */}
       <section className="vision-reveal">
         <div
-          style={{
-            background:
-              'linear-gradient(135deg, var(--accent-border) 0%, var(--mesh-2) 50%, var(--mesh-1) 100%)',
-          }}
-          className="relative overflow-hidden rounded-3xl p-[1px]"
+          style={{ borderColor: 'var(--accent-border)' }}
+          className="liquid-glass relative min-h-[260px] overflow-hidden rounded-3xl border px-4 pt-5 pb-7 hover:transform-none sm:min-h-[320px] sm:px-9 sm:pt-6 sm:pb-9"
         >
           <div
             aria-hidden="true"
             style={{
               background:
-                'radial-gradient(380px circle at 10% 95%, var(--mesh-1), transparent 70%), radial-gradient(400px circle at 92% 8%, var(--mesh-2), transparent 70%)',
+                'radial-gradient(360px circle at 10% 95%, var(--mesh-1), transparent 70%), radial-gradient(380px circle at 92% 8%, var(--mesh-2), transparent 70%)',
             }}
-            className="pointer-events-none absolute inset-0"
+            className="pointer-events-none absolute inset-0 opacity-75"
           />
-
-          <div className="liquid-glass relative z-10 min-h-[260px] overflow-hidden rounded-[calc(1.5rem-1px)] px-5 pt-5 pb-7 hover:transform-none sm:min-h-[320px] sm:px-9 sm:pt-6 sm:pb-9">
             {/* Etched-glass crystal engraving layer (double-stroke deboss: light specular + subtle dark groove, zero GPU blur) */}
             <svg
               aria-hidden="true"
@@ -1120,7 +1115,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                   return (
                     <div
                       key={idx}
-                      className={`group relative transition-transform duration-300 ease-out hover:rotate-0 md:w-auto ${slotClass}`}
+                      className={`group relative [backface-visibility:hidden] transition-transform duration-300 ease-out hover:rotate-0 md:w-auto ${slotClass}`}
                     >
                       {isEditing ? (
                         <div className="rounded-2xl border border-[var(--accent-border)] bg-white/85 p-3 shadow-sm backdrop-blur-md dark:bg-[#1E283B]/90">
@@ -1201,7 +1196,6 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 })}
               </div>
             )}
-          </div>
         </div>
       </section>
     </div>
