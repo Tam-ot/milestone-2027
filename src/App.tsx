@@ -5,6 +5,7 @@ import {
   Compass,
   Download,
   Flame,
+  Heart,
   KanbanSquare,
   Moon,
   RotateCcw,
@@ -58,6 +59,9 @@ const AnalyticsView = lazy(() => loadAnalyticsView().then((m) => ({ default: m.A
 const OnboardingModal = lazy(() =>
   import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
 );
+const SupportModal = lazy(() =>
+  import('./components/SupportModal').then((m) => ({ default: m.SupportModal })),
+);
 
 const TAB_PREFETCHERS: Partial<Record<NavTab, () => Promise<unknown>>> = {
   goals: loadGoalsView,
@@ -83,6 +87,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('vision');
   const [goalQuarter, setGoalQuarter] = useState<Quarter | 'ALL'>('ALL');
   const [toast, setToast] = useState<string | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [ambientTexture, setAmbientTexture] = useState<string | null>(null);
   const [onboardingDraft, setOnboardingDraft] = useState<{
     previousLocal: PlannerState | null;
@@ -513,6 +518,14 @@ export function App() {
         </div>
 
         <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+          <button
+            type="button"
+            onClick={() => setSupportOpen(true)}
+            className="touch-press flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/18 dark:text-rose-300"
+          >
+            <Heart className="h-3.5 w-3.5 fill-current" />
+            Ủng hộ Milestone
+          </button>
           <p className="px-2 text-[11px] font-medium text-[var(--muted)]">
             Lưu tự động trên trình duyệt
           </p>
@@ -593,6 +606,16 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSupportOpen(true)}
+                aria-label="Ủng hộ duy trì Milestone"
+                title="Ủng hộ duy trì & phát triển Milestone"
+                className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-2.5 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/18 dark:text-rose-300"
+              >
+                <Heart className="h-4 w-4 fill-current" />
+                <span className="hidden sm:inline">Ủng hộ</span>
+              </button>
               <ReminderBell
                 state={state}
                 onUpdateReminders={(reminders) =>
@@ -741,6 +764,13 @@ export function App() {
             onCompleteWithSample={handleCompleteOnboardingSample}
             onImportPreviousLocal={handleImportPreviousLocalIntoNewAccount}
           />
+        </Suspense>
+      )}
+
+      {/* Support / Donate VietQR Modal */}
+      {supportOpen && (
+        <Suspense fallback={null}>
+          <SupportModal onClose={() => setSupportOpen(false)} />
         </Suspense>
       )}
 
