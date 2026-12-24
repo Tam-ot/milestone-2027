@@ -66,8 +66,8 @@ export function SupportModal({ onClose }: SupportModalProps) {
           <div className="mx-auto w-fit rounded-2xl border border-black/10 bg-white p-3 shadow-md">
             <img
               src="/donate-qr.jpg"
-              alt="Mã VietQR ủng hộ Milestone — Võ Thành Tâm"
-              className="mx-auto max-h-[280px] w-auto rounded-xl object-contain"
+              alt="Mã VietQR ủng hộ Milestone 2027"
+              className="mx-auto max-h-[260px] w-auto rounded-xl object-contain"
             />
           </div>
 
