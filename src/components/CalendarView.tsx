@@ -251,8 +251,8 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
         </div>
       </div>
 
-      {/* Scenic Glass Stage with 4 seasonal backdrops (compact mobile fit -> full width without awkward split) */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/20 bg-[#121A26] p-2.5 text-white shadow-xl sm:rounded-[2rem] sm:p-6">
+      {/* Scenic Glass Stage with 4 seasonal backdrops (scaled side-by-side landscape fit on mobile & desktop) */}
+      <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[#121A26] p-2 text-white shadow-xl sm:rounded-[2rem] sm:p-6">
         {SEASONAL_BACKDROPS.map((bg, idx) => (
           <img
             key={bg.src}
@@ -275,9 +275,9 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
           }`}
         />
 
-        <div className="relative z-10 space-y-4">
+        <div className="relative z-10 space-y-2 sm:space-y-4">
           {/* Horizontal 12-month Glass Pill Strip */}
-          <div className="scroll-strip -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          <div className="scroll-strip -mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 sm:gap-1.5 sm:pb-1">
             {MONTHS_VI.map((label, idx) => {
               const active = idx === month;
               const count = monthCounts[idx];
@@ -288,7 +288,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                   key={label}
                   type="button"
                   onClick={() => changeMonth(idx)}
-                  className={`touch-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`touch-press inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold transition-colors sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                     active
                       ? 'border border-white/45 bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_18px_-6px_var(--accent-shadow)]'
                       : 'cal-pill-glass text-white/90 hover:text-white'
@@ -325,20 +325,20 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
             })}
           </div>
 
-          <div className="grid gap-3 sm:gap-4 lg:grid-cols-[1.35fr_1fr]">
+          <div className="grid grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)] items-stretch gap-1.5 sm:gap-4 lg:grid-cols-[1.35fr_1fr]">
             {/* Glass Month Grid */}
-            <section className={`cal-grid-anim ${glassClass} relative min-w-0 overflow-hidden rounded-2xl p-2.5 sm:rounded-3xl sm:p-5`}>
+            <section className={`cal-grid-anim ${glassClass} relative min-w-0 overflow-hidden rounded-xl p-1.5 sm:rounded-3xl sm:p-5`}>
               {/* Top specular sheen */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-px left-1/5 h-[1.5px] w-3/5 bg-gradient-to-r from-transparent via-white/85 to-transparent"
               />
 
-              <div className="mb-2 grid grid-cols-7 text-center">
+              <div className="mb-1 grid grid-cols-7 text-center sm:mb-2">
                 {WEEKDAYS_VI.map((wd, i) => (
                   <div
                     key={wd}
-                    className={`py-1.5 text-[11px] font-bold tracking-wider uppercase drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)] ${
+                    className={`py-0.5 text-[8.5px] font-bold tracking-wider uppercase drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)] sm:py-1.5 sm:text-[11px] ${
                       i >= 5 ? 'text-rose-200' : 'text-white/85'
                     }`}
                   >
@@ -347,7 +347,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              <div className="grid grid-cols-7 gap-[2px] sm:gap-1.5">
                 {grid.map((cell) => {
                   const info = itemsByDate.get(cell.dateStr);
                   const holidays = getVietnamHolidaysByDate(cell.dateStr);
@@ -377,11 +377,11 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                           if (nextM >= 0 && nextM <= 11) setMonth(nextM);
                         }
                       }}
-                      className={`touch-press flex min-h-[42px] cursor-pointer flex-col items-center justify-between rounded-xl border p-1 text-center transition sm:min-h-[72px] sm:rounded-2xl sm:p-2 ${
+                      className={`touch-press flex min-h-[26px] cursor-pointer flex-col items-center justify-between rounded-lg border p-0.5 text-center transition sm:min-h-[72px] sm:rounded-2xl sm:p-2 ${
                         isSelected
                           ? isSpecialHoliday
-                            ? 'border-red-400 bg-red-500/32 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_rgba(239,68,68,0.65)] ring-2 ring-red-400/90'
-                            : 'border-[var(--accent)] bg-white/25 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_var(--accent-shadow)] ring-2 ring-[var(--accent)]/80'
+                            ? 'border-red-400 bg-red-500/32 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_rgba(239,68,68,0.65)] ring-1 ring-red-400/90 sm:ring-2'
+                            : 'border-[var(--accent)] bg-white/25 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_var(--accent-shadow)] ring-1 ring-[var(--accent)]/80 sm:ring-2'
                           : isPublicHoliday
                             ? 'border-red-400/70 bg-red-500/24 hover:border-red-300 hover:bg-red-500/32'
                             : isSpecialHoliday
@@ -390,7 +390,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                       } ${!cell.inMonth ? 'opacity-35' : ''}`}
                     >
                       <span
-                        className={`font-mono-num text-xs font-bold drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] sm:text-sm ${
+                        className={`font-mono-num text-[9.5px] leading-tight font-bold drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] sm:text-sm ${
                           isSpecialHoliday
                             ? 'text-red-200'
                             : isSelected
@@ -409,11 +409,11 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                         </span>
                       )}
 
-                      <div className="flex flex-wrap justify-center gap-1">
-                        {cellDots.slice(0, 4).map((dotClass, idx) => (
+                      <div className="flex flex-wrap justify-center gap-[2px] sm:gap-1">
+                        {cellDots.slice(0, 3).map((dotClass, idx) => (
                           <span
                             key={idx}
-                            className={`h-1.5 w-1.5 rounded-full shadow-[0_0_6px_rgba(0,0,0,0.6)] ${dotClass}`}
+                            className={`h-1 w-1 rounded-full shadow-[0_0_6px_rgba(0,0,0,0.6)] sm:h-1.5 sm:w-1.5 ${dotClass}`}
                           />
                         ))}
                       </div>
@@ -424,12 +424,12 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
 
               {/* Vietnam Holidays & Special Events Quick Strip for current month */}
               {monthHolidays.length > 0 && (
-                <div className="mt-4 border-t border-white/15 pt-3">
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-red-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
-                    <span className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]" />
-                    Ngày lễ & sự kiện đặc biệt Việt Nam · {MONTHS_VI[month]}
+                <div className="mt-2 border-t border-white/15 pt-1.5 sm:mt-4 sm:pt-3">
+                  <div className="mb-1 flex items-center gap-1 text-[8.5px] font-bold text-red-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] sm:mb-2 sm:gap-1.5 sm:text-[11px]">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)] sm:h-2 sm:w-2" />
+                    <span className="truncate">Ngày lễ VN · {MONTHS_VI[month]}</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1 sm:gap-1.5">
                     {monthHolidays.map((h) => {
                       const active = selectedDate === h.date;
                       return (
@@ -437,7 +437,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                           key={`${h.date}-${h.name}`}
                           type="button"
                           onClick={() => setSelectedDate(h.date)}
-                          className={`touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          className={`touch-press inline-flex cursor-pointer items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8.5px] font-semibold transition sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[11px] ${
                             active
                               ? 'border-red-300 bg-red-600 text-white shadow-sm'
                               : h.kind === 'public'
@@ -445,7 +445,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                                 : 'border-red-400/45 bg-red-500/18 text-red-100 hover:bg-red-500/30'
                           }`}
                         >
-                          <span className="font-mono-num text-[10px] font-bold text-red-200">
+                          <span className="font-mono-num text-[8px] font-bold text-red-200 sm:text-[10px]">
                             {h.date.slice(8, 10)}/{h.date.slice(5, 7)}
                           </span>
                           <span>{h.shortName}</span>
@@ -458,38 +458,38 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
             </section>
 
             {/* Glass Selected Day Details */}
-            <aside className={`${glassClass} relative flex min-w-0 flex-col overflow-hidden rounded-2xl p-3.5 sm:rounded-3xl sm:p-5`}>
+            <aside className={`${glassClass} relative flex min-w-0 flex-col overflow-hidden rounded-xl p-2 sm:rounded-3xl sm:p-5`}>
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-px left-1/4 h-[1.5px] w-1/2 bg-gradient-to-r from-transparent via-white/85 to-transparent"
               />
 
-              <div className="flex items-center justify-between border-b border-white/20 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/35 bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_16px_-6px_var(--accent-shadow)]">
+              <div className="flex items-center justify-between gap-1 border-b border-white/20 pb-1.5 sm:pb-3">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                  <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/35 bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_16px_-6px_var(--accent-shadow)] sm:flex">
                     <CalendarIcon className="h-4 w-4" />
                   </span>
-                  <div className="drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
-                    <p className="text-[11px] font-medium text-white/75">Ngày đã chọn</p>
-                    <h2 className="font-mono-num text-base font-bold text-white">
+                  <div className="min-w-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+                    <p className="text-[8.5px] font-medium text-white/75 sm:text-[11px]">Ngày chọn</p>
+                    <h2 className="font-mono-num truncate text-[11px] font-bold text-white sm:text-base">
                       {formatDateVi(selectedDate)}
                     </h2>
                   </div>
                 </div>
-                <span className="rounded-full border border-[var(--accent)]/60 bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-white/95">
+                <span className="shrink-0 rounded-full border border-[var(--accent)]/60 bg-black/35 px-1.5 py-0.5 text-[8.5px] font-semibold text-white/95 sm:px-2.5 sm:py-1 sm:text-[11px]">
                   {dayHolidays.length + dayEvents.length + dayTasks.length + dayGoals.length} mục
                 </span>
               </div>
 
-              <div className="mt-4 flex-1 space-y-2.5">
+              <div className="mt-2 max-h-[128px] flex-1 space-y-1.5 overflow-y-auto sm:mt-4 sm:max-h-none sm:space-y-2.5">
                 {dayHolidays.length === 0 &&
                 dayEvents.length === 0 &&
                 dayTasks.length === 0 &&
                 dayGoals.length === 0 ? (
-                  <div className="rounded-2xl border border-white/15 bg-black/32 p-6 text-center">
-                    <Sparkles className="mx-auto h-6 w-6 text-amber-200/85" />
-                    <p className="mt-2 text-xs font-semibold text-white">Ngày này đang trống</p>
-                    <p className="mt-0.5 text-[11px] text-white/70">
+                  <div className="rounded-xl border border-white/15 bg-black/32 p-2.5 text-center sm:rounded-2xl sm:p-6">
+                    <Sparkles className="mx-auto h-4 w-4 text-amber-200/85 sm:h-6 sm:w-6" />
+                    <p className="mt-1 text-[10px] font-semibold text-white sm:mt-2 sm:text-xs">Ngày này trống</p>
+                    <p className="mt-0.5 hidden text-[11px] text-white/70 sm:block">
                       Thêm cột mốc quan trọng hoặc lịch cá nhân cho ngày này ở bên dưới.
                     </p>
                   </div>
@@ -498,19 +498,21 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                     {dayHolidays.map((h) => (
                       <div
                         key={`${h.date}-${h.name}`}
-                        className="rounded-2xl border border-red-400/65 bg-red-600/28 p-3 shadow-[0_8px_22px_-12px_rgba(239,68,68,0.65)]"
+                        className="rounded-xl border border-red-400/65 bg-red-600/28 p-1.5 shadow-[0_8px_22px_-12px_rgba(239,68,68,0.65)] sm:rounded-2xl sm:p-3"
                       >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                            {h.kind === 'public' ? 'Ngày lễ Việt Nam' : 'Sự kiện đặc biệt VN'}
+                        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[8px] font-bold text-white sm:px-2 sm:text-[10px]">
+                            {h.kind === 'public' ? 'Lễ VN' : 'Đặc biệt VN'}
                           </span>
                           {h.lunarLabel && (
-                            <span className="font-mono-num rounded-full border border-red-300/45 bg-black/30 px-2 py-0.5 text-[10px] font-semibold text-red-100">
+                            <span className="font-mono-num rounded-full border border-red-300/45 bg-black/30 px-1.5 py-0.5 text-[8px] font-semibold text-red-100 sm:px-2 sm:text-[10px]">
                               {h.lunarLabel}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1.5 text-sm font-bold text-red-50">{h.name}</p>
+                        <p className="mt-1 text-[10px] leading-snug font-bold text-red-50 sm:mt-1.5 sm:text-sm">
+                          {h.name}
+                        </p>
                       </div>
                     ))}
 
@@ -519,23 +521,27 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                       return (
                         <div
                           key={ev.id}
-                          className="flex items-start justify-between gap-2 rounded-2xl border border-white/20 bg-black/36 p-3"
+                          className="flex items-start justify-between gap-1 rounded-xl border border-white/20 bg-black/36 p-1.5 sm:gap-2 sm:rounded-2xl sm:p-3"
                         >
-                          <div className="space-y-1">
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-2 py-0.5 text-[10px] font-semibold text-white/90">
-                              <CategoryIcon category={ev.category} className="h-3 w-3" />
-                              Sự kiện · {cat.label}
+                          <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/12 px-1.5 py-0.5 text-[8px] font-semibold text-white/90 sm:gap-1.5 sm:px-2 sm:text-[10px]">
+                              <CategoryIcon category={ev.category} className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                              {cat.label}
                             </span>
-                            <p className="text-sm font-semibold text-white">{ev.title}</p>
-                            {ev.note && <p className="text-xs text-white/75">{ev.note}</p>}
+                            <p className="text-[10px] leading-snug font-semibold text-white sm:text-sm">
+                              {ev.title}
+                            </p>
+                            {ev.note && (
+                              <p className="hidden text-xs text-white/75 sm:block">{ev.note}</p>
+                            )}
                           </div>
                           <button
                             type="button"
                             onClick={() => deleteEvent(ev.id)}
                             aria-label="Xóa sự kiện"
-                            className="cursor-pointer rounded-lg p-1.5 text-white/65 hover:bg-rose-500/25 hover:text-rose-200"
+                            className="shrink-0 cursor-pointer rounded-lg p-1 text-white/65 hover:bg-rose-500/25 hover:text-rose-200 sm:p-1.5"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
                           </button>
                         </div>
                       );
@@ -544,26 +550,30 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                     {dayGoals.map((g) => (
                       <div
                         key={g.id}
-                        className="rounded-2xl border border-amber-300/35 bg-black/36 p-3"
+                        className="rounded-xl border border-amber-300/35 bg-black/36 p-1.5 sm:rounded-2xl sm:p-3"
                       >
-                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
-                          <Target className="h-3.5 w-3.5" />
-                          Hạn mục tiêu {g.quarter}
+                        <p className="flex items-center gap-1 text-[8.5px] font-semibold text-amber-200 sm:gap-1.5 sm:text-[11px]">
+                          <Target className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5" />
+                          Mục tiêu {g.quarter}
                         </p>
-                        <p className="mt-1 text-sm font-semibold text-white">{g.title}</p>
+                        <p className="mt-0.5 text-[10px] leading-snug font-semibold text-white sm:mt-1 sm:text-sm">
+                          {g.title}
+                        </p>
                       </div>
                     ))}
 
                     {dayTasks.map((t) => (
                       <div
                         key={t.id}
-                        className="rounded-2xl border border-sky-300/35 bg-black/36 p-3"
+                        className="rounded-xl border border-sky-300/35 bg-black/36 p-1.5 sm:rounded-2xl sm:p-3"
                       >
-                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-200">
-                          <CheckSquare className="h-3.5 w-3.5" />
-                          Thẻ Kanban ({t.status})
+                        <p className="flex items-center gap-1 text-[8.5px] font-semibold text-sky-200 sm:gap-1.5 sm:text-[11px]">
+                          <CheckSquare className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5" />
+                          Kanban ({t.status})
                         </p>
-                        <p className="mt-1 text-sm font-semibold text-white">{t.title}</p>
+                        <p className="mt-0.5 text-[10px] leading-snug font-semibold text-white sm:mt-1 sm:text-sm">
+                          {t.title}
+                        </p>
                       </div>
                     ))}
                   </>
@@ -573,30 +583,30 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
               {/* Quick Add Event for Selected Day */}
               <form
                 onSubmit={addEvent}
-                className="mt-4 space-y-2 border-t border-white/20 pt-4"
+                className="mt-2 space-y-1.5 border-t border-white/20 pt-2 sm:mt-4 sm:space-y-2 sm:pt-4"
               >
-                <p className="text-xs font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                  Thêm mốc mới ngày {formatDateVi(selectedDate)}
+                <p className="truncate text-[9px] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] sm:text-xs">
+                  + Thêm mốc {formatDateVi(selectedDate).slice(0, 5)}
                 </p>
                 <input
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Tên sự kiện / cột mốc..."
-                  className="w-full rounded-xl border border-white/25 bg-black/36 px-3 py-2 text-xs text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none"
+                  placeholder="Tên sự kiện..."
+                  className="w-full rounded-lg border border-white/25 bg-black/36 px-2 py-1 text-[10px] text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"
                 />
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-1 sm:flex-row sm:gap-2">
                   <input
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    placeholder="Ghi chú ngắn..."
-                    className="flex-1 rounded-xl border border-white/25 bg-black/36 px-3 py-2 text-xs text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none"
+                    placeholder="Ghi chú..."
+                    className="min-w-0 flex-1 rounded-lg border border-white/25 bg-black/36 px-2 py-1 text-[10px] text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"
                   />
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as Category)}
                     aria-label="Lĩnh vực sự kiện"
-                    className="rounded-xl border border-white/25 bg-slate-900/75 px-2.5 py-2 text-xs text-white"
+                    className="rounded-lg border border-white/25 bg-slate-900/75 px-1.5 py-1 text-[10px] text-white sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-xs"
                   >
                     {(Object.keys(CATEGORY_META) as Category[]).map((c) => (
                       <option key={c} value={c}>
@@ -607,10 +617,10 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                 </div>
                 <button
                   type="submit"
-                  className="touch-press inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-[0_8px_20px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)]"
+                  className="touch-press inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-2 py-1.5 text-[10px] font-semibold text-[var(--accent-ink)] shadow-[0_8px_20px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)] sm:gap-1.5 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-xs"
                 >
-                  <Plus className="h-4 w-4" />
-                  Lưu vào lịch 2027
+                  <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                  Lưu lịch
                 </button>
               </form>
             </aside>
