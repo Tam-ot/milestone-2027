@@ -317,13 +317,11 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
 
   return (
     <div ref={containerRef} className="space-y-6 pb-8">
-      {/* Full-bleed Vision Board Hero Stage (16:9 clean frame on mobile when panels collapse) */}
+      {/* Full-bleed Vision Board Hero Stage (always 16:9 horizontal on mobile so full 1920×1080 board is visible) */}
       <section
         ref={heroRef}
-        className={`vision-reveal relative overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#0D1622] text-white shadow-2xl sm:rounded-[2rem] ${
-          northStarCollapsed && countdownCollapsed
-            ? 'aspect-video sm:aspect-auto sm:min-h-[590px]'
-            : 'sm:min-h-[590px]'
+        className={`vision-reveal relative overflow-hidden rounded-2xl border border-white/15 bg-[#0D1622] text-white shadow-2xl sm:rounded-[2rem] ${
+          editingHero ? 'min-h-[240px] sm:min-h-[590px]' : 'aspect-video sm:aspect-auto sm:min-h-[590px]'
         }`}
       >
         {/* Vision Board 1920x1080 as live Hero Background */}
@@ -365,13 +363,13 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
           onClick={() => setNorthStarCollapsed(false)}
           aria-label="Mở rộng North Star 2027"
           title="Mở lại North Star 2027"
-          className={`crystal-glass-handle touch-press absolute top-1/2 left-0 z-30 flex h-16 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-r-2xl border-l-0 text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`crystal-glass-handle touch-press absolute top-1/2 left-0 z-30 flex h-10 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-r-xl border-l-0 text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-16 sm:w-9 sm:rounded-r-2xl ${
             northStarCollapsed
               ? 'translate-x-0 opacity-100'
               : 'pointer-events-none -translate-x-full opacity-0'
           }`}
         >
-          <ChevronRight className="h-5 w-5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]" />
+          <ChevronRight className="h-4 w-4 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] sm:h-5 sm:w-5" />
         </button>
 
         {/* Collapsed Right Edge Handle (Countdown 2027) */}
@@ -380,31 +378,31 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
           onClick={() => setCountdownCollapsed(false)}
           aria-label="Mở rộng thời gian đếm ngược"
           title="Mở lại thời gian đếm ngược"
-          className={`crystal-glass-handle touch-press absolute top-1/2 right-0 z-30 flex h-16 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-2xl border-r-0 text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`crystal-glass-handle touch-press absolute top-1/2 right-0 z-30 flex h-10 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-xl border-r-0 text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-16 sm:w-9 sm:rounded-l-2xl ${
             countdownCollapsed
               ? 'translate-x-0 opacity-100'
               : 'pointer-events-none translate-x-full opacity-0'
           }`}
         >
-          <ChevronLeft className="h-5 w-5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]" />
+          <ChevronLeft className="h-4 w-4 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] sm:h-5 sm:w-5" />
         </button>
 
-        {/* Main Hero Content Grid: Left Liquid Glass Panel + Right Floating Countdown */}
+        {/* Main Hero Content Grid: Left Liquid Glass Panel + Right Floating Countdown (scaled side-by-side inside 16:9 on mobile) */}
         <div
-          className={`relative z-10 flex flex-col justify-between gap-4 p-3.5 sm:min-h-[590px] sm:gap-6 sm:p-7 lg:p-8 ${
-            northStarCollapsed && countdownCollapsed ? 'h-full' : ''
+          className={`z-10 flex h-full flex-col justify-between gap-1.5 p-2 sm:relative sm:min-h-[590px] sm:gap-6 sm:p-7 lg:p-8 ${
+            editingHero ? 'relative' : 'absolute inset-0'
           }`}
         >
           <div
-            className={`grid flex-1 items-center gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_auto] xl:grid-cols-[minmax(0,1.7fr)_auto] ${
+            className={`grid flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-1 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_auto] xl:grid-cols-[minmax(0,1.7fr)_auto] ${
               northStarCollapsed && countdownCollapsed ? 'hidden sm:grid' : ''
             }`}
           >
             {/* LEFT: Primary Liquid Glass Panel (North Star + Horizontal 4-Quarter Roadmap at bottom) */}
             <div
-              className={`hero-liquid-glass relative overflow-hidden rounded-3xl p-4 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-7 ${
+              className={`hero-liquid-glass relative overflow-hidden rounded-2xl p-2 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] sm:rounded-3xl sm:p-7 ${
                 northStarCollapsed
-                  ? 'pointer-events-none hidden -translate-x-[112%] opacity-0 sm:block'
+                  ? 'pointer-events-none invisible -translate-x-[112%] opacity-0 sm:visible'
                   : 'translate-x-0 opacity-100'
               }`}
             >
@@ -432,18 +430,18 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 onClick={() => setNorthStarCollapsed(true)}
                 aria-label="Thu gọn North Star 2027 sang cạnh trái"
                 title="Thu gọn để xem Vision Board"
-                className="crystal-glass-handle touch-press absolute top-4 right-4 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white"
+                className="crystal-glass-handle touch-press absolute top-1.5 right-1.5 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-white sm:top-4 sm:right-4 sm:h-8 sm:w-8"
               >
-                <ChevronLeft className="h-4 w-4 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]" />
+                <ChevronLeft className="h-3.5 w-3.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] sm:h-4 sm:w-4" />
               </button>
 
-              <div className="relative z-10 space-y-4">
-                <div className="flex flex-wrap items-center gap-2 pr-10">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] text-white/90 uppercase">
-                    <Compass className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+              <div className="relative z-10 space-y-1.5 sm:space-y-4">
+                <div className="flex flex-wrap items-center gap-1.5 pr-7 sm:gap-2 sm:pr-10">
+                  <span className="inline-flex items-center gap-1 text-[8.5px] font-semibold tracking-[0.14em] text-white/90 uppercase sm:gap-1.5 sm:text-[11px] sm:tracking-[0.2em]">
+                    <Compass className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5" style={{ color: 'var(--accent)' }} />
                     NORTH STAR 2027
                   </span>
-                  <span aria-hidden="true" className="h-px w-8 bg-white/30" />
+                  <span aria-hidden="true" className="hidden h-px w-8 bg-white/30 sm:inline-block" />
                   {!editingHero && (
                     <button
                       type="button"
@@ -452,10 +450,10 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                         setHeroKeywords(state.keywords.join(', '));
                         setEditingHero(true);
                       }}
-                      className="touch-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] text-white/85 hover:bg-white/20"
+                      className="touch-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-white/10 px-1.5 py-0.5 text-[9px] text-white/85 hover:bg-white/20 sm:px-2.5 sm:text-[11px]"
                     >
-                      <Pencil className="h-3 w-3" />
-                      Chỉnh chủ đề
+                      <Pencil className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                      <span className="hidden sm:inline">Chỉnh chủ đề</span>
                     </button>
                   )}
                 </div>
@@ -493,7 +491,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                   </div>
                 ) : (
                   <>
-                    <h1 className="font-display pr-8 text-2xl leading-[1.15] font-extrabold tracking-tight text-white sm:text-4xl">
+                    <h1 className="font-display line-clamp-2 pr-6 text-xs leading-[1.2] font-extrabold tracking-tight text-white sm:line-clamp-none sm:pr-8 sm:text-4xl sm:leading-[1.15]">
                       {state.northStar.split(/(2027)/g).map((part, i) =>
                         part === '2027' ? (
                           <span
@@ -506,7 +504,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                                 'linear-gradient(100deg, color-mix(in srgb, var(--accent) 42%, #ffffff) 0%, #ffffff 48%, color-mix(in srgb, var(--art-secondary) 48%, #ffffff) 100%)',
                               filter: 'drop-shadow(0 0 16px var(--accent-shadow))',
                             }}
-                            className="-mx-1.5 inline-block -rotate-2 bg-clip-text px-2.5 py-1 text-[1.12em] leading-[1.3] italic text-transparent"
+                            className="-mx-1 inline-block -rotate-2 bg-clip-text px-1.5 py-0.5 text-[1.12em] leading-[1.25] italic text-transparent sm:-mx-1.5 sm:px-2.5 sm:py-1 sm:leading-[1.3]"
                           >
                             2027
                           </span>
@@ -525,7 +523,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                       )}
                     </h1>
 
-                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <div className="hidden flex-wrap items-center gap-2.5 pt-1 sm:flex">
                       <button
                         type="button"
                         onClick={() => onNavigate('goals')}
@@ -562,8 +560,35 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 )}
 
                 {/* Horizontal 4-Quarter Roadmap integrated along bottom of glass panel */}
-                <div className="mt-5 border-t border-white/15 pt-4">
-                  <div className="scroll-strip -mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-4">
+                <div className="mt-1.5 border-t border-white/15 pt-1.5 sm:mt-5 sm:pt-4">
+                  {/* Mobile scaled miniature 4-quarter bar fitting inside 16:9 horizontal Vision Board */}
+                  <div className="grid grid-cols-4 gap-1 sm:hidden">
+                    {QUARTERS.map((q) => {
+                      const stats = getQuarterStats(state, q);
+                      const visual = QUARTER_VISUALS[q];
+                      const QIcon = visual.icon;
+                      return (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => onNavigate('goals', q)}
+                          className="touch-press flex flex-col items-center gap-0.5 rounded-lg border border-white/12 bg-white/[0.08] px-1 py-1 text-center"
+                        >
+                          <span
+                            className={`flex h-4 w-4 items-center justify-center rounded ${visual.orbClass}`}
+                          >
+                            <QIcon className="h-2.5 w-2.5" />
+                          </span>
+                          <span className="font-mono-num text-[8.5px] leading-none font-bold text-white">
+                            {q} · {stats.progress}%
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tablet & Desktop full 4-quarter roadmap */}
+                  <div className="hidden grid-cols-2 gap-2.5 sm:grid xl:grid-cols-4">
                     {QUARTERS.map((q) => {
                       const stats = getQuarterStats(state, q);
                       const meta = QUARTER_META[q];
@@ -638,28 +663,28 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
 
             {/* RIGHT: Floating Liquid Glass Countdown Card (preserving ring + ambient orbit + right-edge collapse) */}
             <div
-              className={`flex flex-col items-stretch gap-3 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] lg:items-end lg:self-start lg:pt-2 ${
+              className={`flex flex-col items-end gap-2 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] sm:items-stretch sm:gap-3 lg:items-end lg:self-start lg:pt-2 ${
                 countdownCollapsed
-                  ? 'pointer-events-none hidden translate-x-[115%] opacity-0 sm:flex'
+                  ? 'pointer-events-none invisible translate-x-[115%] opacity-0 sm:visible'
                   : 'translate-x-0 opacity-100'
               }`}
             >
-              <div className="hero-liquid-glass relative overflow-hidden rounded-3xl px-5 py-5 pr-11">
+              <div className="hero-liquid-glass relative overflow-hidden rounded-2xl px-2 py-2 pr-6 sm:rounded-3xl sm:px-5 sm:py-5 sm:pr-11">
                 {/* Collapse Countdown button at top-right corner */}
                 <button
                   type="button"
                   onClick={() => setCountdownCollapsed(true)}
                   aria-label="Thu gọn đồng hồ đếm ngược sang cạnh phải"
                   title="Thu gọn để xem Vision Board"
-                  className="crystal-glass-handle touch-press absolute top-3 right-3 z-20 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white"
+                  className="crystal-glass-handle touch-press absolute top-1.5 right-1.5 z-20 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-white sm:top-3 sm:right-3 sm:h-7 sm:w-7"
                 >
-                  <ChevronRight className="h-4 w-4 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]" />
+                  <ChevronRight className="h-3 w-3 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] sm:h-4 sm:w-4" />
                 </button>
                 {/* Ambient orbital ring preserved */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 220 220"
-                  className="ambient-orbit pointer-events-none absolute -right-10 -bottom-12 h-40 w-40 opacity-30"
+                  className="ambient-orbit pointer-events-none absolute -right-10 -bottom-12 h-24 w-24 opacity-30 sm:h-40 sm:w-40"
                 >
                   <circle
                     cx="110"
@@ -679,9 +704,9 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                   </defs>
                 </svg>
 
-                <div className="relative z-10 flex items-center gap-4">
-                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
-                    <svg viewBox="0 0 100 100" className="h-24 w-24 -rotate-90">
+                <div className="relative z-10 flex flex-col items-center gap-1 sm:flex-row sm:gap-4">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center sm:h-24 sm:w-24">
+                    <svg viewBox="0 0 100 100" className="h-12 w-12 -rotate-90 sm:h-24 sm:w-24">
                       <circle
                         cx="50"
                         cy="50"
@@ -705,17 +730,20 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                       />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                      <span className="font-mono-num text-xl font-bold text-white">
+                      <span className="font-mono-num text-xs font-bold text-white sm:text-xl">
                         {yearInfo.phase === 'countdown'
                           ? `${yearInfo.daysRemainingToStart}d`
                           : `${yearInfo.percent}%`}
                       </span>
-                      <span className="text-[10px] tracking-wider text-white/80 uppercase">
+                      <span className="hidden text-[10px] tracking-wider text-white/80 uppercase sm:inline">
                         {yearInfo.phase === 'countdown' ? 'đến 2027' : 'năm 2027'}
                       </span>
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <p className="font-mono-num text-center text-[8.5px] font-semibold text-white/85 sm:hidden">
+                    {yearInfo.phase === 'countdown' ? 'đến 2027' : 'năm 2027'}
+                  </p>
+                  <div className="hidden space-y-1 sm:block">
                     <p className="whitespace-nowrap text-xs font-medium text-white/85">
                       {yearInfo.phase === 'countdown'
                         ? 'Đếm ngược khai mở'
@@ -746,25 +774,26 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
               Vision Board 2027 · 1920 × 1080
             </span>
 
-            <div className="flex items-center gap-1.5">
+            <div className="ml-auto flex items-center gap-1.5">
               {hasCustomBoardImage && (
                 <button
                   type="button"
                   onClick={() => onUpdate((prev) => ({ ...prev, visionBoardImage: undefined }))}
                   title="Quay lại ảnh mẫu"
-                  className="touch-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/25 bg-black/45 px-2.5 py-1.5 text-[11px] font-medium text-white/90 backdrop-blur-md hover:bg-black/70"
+                  className="touch-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/25 bg-black/45 px-2 py-1 text-[10px] font-medium text-white/90 backdrop-blur-md hover:bg-black/70 sm:px-2.5 sm:py-1.5 sm:text-[11px]"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                   <span className="hidden sm:inline">Ảnh mẫu</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => boardInputRef.current?.click()}
-                className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/30 bg-black/50 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md hover:bg-black/75"
+                className="touch-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/30 bg-black/50 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm backdrop-blur-md hover:bg-black/75 sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs"
               >
-                <ImagePlus className="h-3.5 w-3.5" />
-                Đổi ảnh nền Vision Board
+                <ImagePlus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                <span className="sm:hidden">Đổi ảnh nền</span>
+                <span className="hidden sm:inline">Đổi ảnh nền Vision Board</span>
               </button>
             </div>
           </div>
