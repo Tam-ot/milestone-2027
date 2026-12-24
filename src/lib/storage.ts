@@ -90,10 +90,10 @@ export function createSeedState(anchor: Date = new Date()): PlannerState {
     theme: 'light',
     palette: DEFAULT_PALETTE,
     account: {
-      name: 'Tâm',
-      email: 'tam@planfor2027.app',
-      bio: 'Kiên định · Chủ động · Bứt phá năm 2027',
-      signedIn: true,
+      name: 'Chế độ khách',
+      email: 'Đăng nhập Google để lưu theo tài khoản riêng',
+      bio: '',
+      signedIn: false,
       provider: 'local',
     },
     northStar: 'Tập trung sâu · Bứt phá bền vững 2027',
@@ -574,7 +574,7 @@ export function parseImportedState(rawJson: string): PlannerState | null {
             : fallback.account.bio,
         avatar: isSafeImageSrc(rawAccount?.avatar) ? rawAccount.avatar : undefined,
         signedIn:
-          typeof rawAccount?.signedIn === 'boolean' ? rawAccount.signedIn : true,
+          typeof rawAccount?.signedIn === 'boolean' ? rawAccount.signedIn : false,
         provider: rawAccount?.provider === 'google' ? 'google' : 'local',
         googleSub:
           typeof rawAccount?.googleSub === 'string'

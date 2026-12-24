@@ -591,7 +591,7 @@ export function App() {
                 onReset={handleReset}
                 onNotify={showToast}
               />
-              <span className="font-display max-w-[140px] truncate text-base font-extrabold">
+              <span className="font-display max-w-[104px] truncate text-sm font-extrabold sm:max-w-[150px] sm:text-base">
                 {state.account.signedIn ? state.account.name : 'Chế độ khách'}
               </span>
             </div>
@@ -605,7 +605,7 @@ export function App() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setSupportOpen(true)}

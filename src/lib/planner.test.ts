@@ -154,6 +154,8 @@ describe('2027 calendar & progress logic', () => {
 
   it('sanitizes user account fields and strips unsafe avatar URLs on import', () => {
     const seed = createSeedState();
+    expect(seed.account.signedIn).toBe(false);
+    expect(seed.account.name).toBe('Chế độ khách');
     const valid = parseImportedState(
       JSON.stringify({
         ...seed,
