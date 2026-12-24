@@ -211,6 +211,7 @@
     background-color: var(--canvas);
     color: var(--ink);
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
     overscroll-behavior-y: none;
     scroll-behavior: smooth;
   }
@@ -220,7 +221,7 @@
     min-height: 100dvh;
     background-color: var(--canvas);
     color: var(--ink);
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-y: none;
   }
 

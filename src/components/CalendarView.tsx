@@ -251,8 +251,8 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
         </div>
       </div>
 
-      {/* Scenic Glass Stage with 4 seasonal backdrops (isolated paint layer for 60fps scroll) */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-white/20 bg-[#121A26] p-4 text-white shadow-xl [contain:layout_paint] sm:p-6">
+      {/* Scenic Glass Stage with 4 seasonal backdrops (compact mobile fit -> full width without awkward split) */}
+      <div className="relative overflow-hidden rounded-3xl border border-white/20 bg-[#121A26] p-2.5 text-white shadow-xl [contain:layout_paint] sm:rounded-[2rem] sm:p-6">
         {SEASONAL_BACKDROPS.map((bg, idx) => (
           <img
             key={bg.src}
@@ -325,9 +325,9 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
             })}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+          <div className="grid gap-3 sm:gap-4 lg:grid-cols-[1.35fr_1fr]">
             {/* Glass Month Grid */}
-            <section className={`cal-grid-anim ${glassClass} relative overflow-hidden rounded-3xl p-4 sm:p-5`}>
+            <section className={`cal-grid-anim ${glassClass} relative min-w-0 overflow-hidden rounded-2xl p-2.5 sm:rounded-3xl sm:p-5`}>
               {/* Top specular sheen */}
               <div
                 aria-hidden="true"
@@ -347,7 +347,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {grid.map((cell) => {
                   const info = itemsByDate.get(cell.dateStr);
                   const holidays = getVietnamHolidaysByDate(cell.dateStr);
@@ -377,7 +377,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                           if (nextM >= 0 && nextM <= 11) setMonth(nextM);
                         }
                       }}
-                      className={`touch-press flex min-h-[56px] cursor-pointer flex-col items-center justify-between rounded-2xl border p-1.5 text-center transition sm:min-h-[72px] sm:p-2 ${
+                      className={`touch-press flex min-h-[42px] cursor-pointer flex-col items-center justify-between rounded-xl border p-1 text-center transition sm:min-h-[72px] sm:rounded-2xl sm:p-2 ${
                         isSelected
                           ? isSpecialHoliday
                             ? 'border-red-400 bg-red-500/32 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_rgba(239,68,68,0.65)] ring-2 ring-red-400/90'
@@ -458,7 +458,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
             </section>
 
             {/* Glass Selected Day Details */}
-            <aside className={`${glassClass} relative flex flex-col overflow-hidden rounded-3xl p-5`}>
+            <aside className={`${glassClass} relative flex min-w-0 flex-col overflow-hidden rounded-2xl p-3.5 sm:rounded-3xl sm:p-5`}>
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-px left-1/4 h-[1.5px] w-1/2 bg-gradient-to-r from-transparent via-white/85 to-transparent"

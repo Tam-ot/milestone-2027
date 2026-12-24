@@ -418,7 +418,7 @@ export function App() {
   );
 
   return (
-    <div className="relative min-h-dvh bg-[var(--canvas)] text-[var(--ink)]">
+    <div className="relative min-h-dvh w-full max-w-[100vw] overflow-x-clip bg-[var(--canvas)] text-[var(--ink)]">
       {/* Zero-blur GPU Ambient Backdrop: pre-downscaled 24x14 Vision Board texture + pure radial gradients */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         {ambientTexture && (
@@ -549,7 +549,7 @@ export function App() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="relative z-10 lg:pl-64">
+      <div className="relative z-10 min-w-0 lg:pl-64">
         {/* Top Bar (no sticky backdrop-filter over scrolling glass cards -> locked 60fps scroll) */}
         <header className="sticky top-0 z-40 border-b border-black/6 bg-[#F8F5F0]/88 dark:border-white/10 dark:bg-[#1A2333]/92">
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
@@ -661,7 +661,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pt-5 pb-24 sm:px-6 lg:pb-10">
+        <main className="mx-auto w-full max-w-6xl min-w-0 px-3.5 pt-4 pb-24 sm:px-6 sm:pt-5 lg:pb-10">
           {activeTab === 'vision' ? (
             <VisionView state={state} onUpdate={setState} onNavigate={handleNavigate} />
           ) : (
@@ -690,10 +690,10 @@ export function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar (Touch-friendly >= 44px) */}
+      {/* Mobile Bottom Tab Bar (Locked fixed to 100vw bottom edge, all 7 tabs always visible) */}
       <nav
         aria-label="Thanh điều hướng di động"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] bg-[#FAF8F4]/94 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden dark:bg-[#1A2333]/95"
+        className="fixed right-0 bottom-0 left-0 z-40 w-full max-w-[100vw] border-t border-[var(--border-hairline)] bg-[#FAF8F4]/96 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_-12px_rgba(15,23,42,0.18)] lg:hidden dark:bg-[#1A2333]/96"
       >
         <div className="mx-auto grid max-w-lg grid-cols-7 gap-0.5">
           {NAV_ITEMS.map((item) => {
@@ -704,14 +704,14 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`touch-press flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-semibold transition ${
+                className={`touch-press flex min-h-[48px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[9.5px] font-semibold transition ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                     : 'text-[var(--muted)]'
                 }`}
               >
-                <Icon className="h-5 w-5" />
-                <span className="truncate">{item.shortLabel}</span>
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <span className="max-w-full truncate">{item.shortLabel}</span>
               </button>
             );
           })}

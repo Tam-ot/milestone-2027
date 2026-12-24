@@ -57,15 +57,15 @@ const HANDWRITING_FONT_IDS: HandwritingFontId[] = [
   'mali',
 ];
 
-// Asymmetric free-form scatter presets (mixing narrow, wide & centered beats so it never forms 2 columns)
+// Asymmetric free-form scatter presets (organic staggered flow on both mobile & desktop)
 const SCATTER_PRESETS = [
-  'md:max-w-[330px] md:ml-1 md:mt-0 -rotate-[2.1deg]',
-  'md:max-w-[430px] md:mr-2 md:mt-6 rotate-[1.6deg]',
-  'md:basis-[72%] md:max-w-[520px] md:mx-auto md:my-1 rotate-[0.9deg] md:text-center',
-  'md:max-w-[360px] md:ml-6 md:mt-2 -rotate-[1.9deg]',
-  'md:max-w-[350px] md:mr-4 md:mt-8 rotate-[1.8deg]',
-  'md:basis-[68%] md:max-w-[490px] md:mx-auto md:mt-1 -rotate-[1.1deg] md:text-center',
-  'md:max-w-[370px] md:ml-10 md:mt-4 rotate-[1.4deg]',
+  'max-w-[88%] mr-auto -rotate-[1.6deg] md:max-w-[330px] md:ml-1 md:mr-0 md:mt-0 md:-rotate-[2.1deg]',
+  'max-w-[92%] mx-auto text-center rotate-[1.1deg] md:max-w-[430px] md:ml-0 md:mr-2 md:mt-6 md:text-left md:rotate-[1.6deg]',
+  'max-w-[84%] ml-auto text-right -rotate-[1.2deg] md:basis-[72%] md:max-w-[520px] md:mx-auto md:my-1 md:rotate-[0.9deg] md:text-center',
+  'max-w-[86%] mr-auto rotate-[1.4deg] md:max-w-[360px] md:ml-6 md:mr-0 md:mt-2 md:-rotate-[1.9deg]',
+  'max-w-[85%] ml-auto text-right -rotate-[1.5deg] md:max-w-[350px] md:ml-0 md:mr-4 md:mt-8 md:text-left md:rotate-[1.8deg]',
+  'max-w-[90%] mx-auto text-center rotate-[0.9deg] md:basis-[68%] md:max-w-[490px] md:mx-auto md:mt-1 md:-rotate-[1.1deg] md:text-center',
+  'max-w-[84%] mr-auto -rotate-[1.1deg] md:max-w-[370px] md:ml-10 md:mr-0 md:mt-4 md:rotate-[1.4deg]',
 ];
 
 const QUARTER_VISUALS: Record<
@@ -317,10 +317,14 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
 
   return (
     <div ref={containerRef} className="space-y-6 pb-8">
-      {/* Full-bleed Vision Board Hero Stage (PixelForge-inspired Liquid Glass) */}
+      {/* Full-bleed Vision Board Hero Stage (16:9 clean frame on mobile when panels collapse) */}
       <section
         ref={heroRef}
-        className="vision-reveal relative min-h-[540px] overflow-hidden rounded-[2rem] border border-white/15 bg-[#0D1622] text-white shadow-2xl sm:min-h-[590px]"
+        className={`vision-reveal relative overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#0D1622] text-white shadow-2xl sm:rounded-[2rem] ${
+          northStarCollapsed && countdownCollapsed
+            ? 'aspect-video sm:aspect-auto sm:min-h-[590px]'
+            : 'sm:min-h-[590px]'
+        }`}
       >
         {/* Vision Board 1920x1080 as live Hero Background */}
         <img
@@ -386,13 +390,21 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         </button>
 
         {/* Main Hero Content Grid: Left Liquid Glass Panel + Right Floating Countdown */}
-        <div className="relative z-10 flex min-h-[540px] flex-col justify-between gap-6 p-4 sm:min-h-[590px] sm:p-7 lg:p-8">
-          <div className="grid flex-1 items-center gap-5 lg:grid-cols-[minmax(0,1.55fr)_auto] xl:grid-cols-[minmax(0,1.7fr)_auto]">
+        <div
+          className={`relative z-10 flex flex-col justify-between gap-4 p-3.5 sm:min-h-[590px] sm:gap-6 sm:p-7 lg:p-8 ${
+            northStarCollapsed && countdownCollapsed ? 'h-full' : ''
+          }`}
+        >
+          <div
+            className={`grid flex-1 items-center gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_auto] xl:grid-cols-[minmax(0,1.7fr)_auto] ${
+              northStarCollapsed && countdownCollapsed ? 'hidden sm:grid' : ''
+            }`}
+          >
             {/* LEFT: Primary Liquid Glass Panel (North Star + Horizontal 4-Quarter Roadmap at bottom) */}
             <div
-              className={`hero-liquid-glass relative overflow-hidden rounded-3xl p-5 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-7 ${
+              className={`hero-liquid-glass relative overflow-hidden rounded-3xl p-4 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-7 ${
                 northStarCollapsed
-                  ? 'pointer-events-none -translate-x-[112%] opacity-0'
+                  ? 'pointer-events-none hidden -translate-x-[112%] opacity-0 sm:block'
                   : 'translate-x-0 opacity-100'
               }`}
             >
@@ -628,7 +640,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
             <div
               className={`flex flex-col items-stretch gap-3 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] lg:items-end lg:self-start lg:pt-2 ${
                 countdownCollapsed
-                  ? 'pointer-events-none translate-x-[115%] opacity-0'
+                  ? 'pointer-events-none hidden translate-x-[115%] opacity-0 sm:flex'
                   : 'translate-x-0 opacity-100'
               }`}
             >
@@ -728,8 +740,8 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
           </div>
 
           {/* Bottom Bar over Vision Board Background: Scroll cue + Change Vision Board Photo */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="inline-flex items-center gap-2 text-[11px] font-medium tracking-wide text-white/75">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="hidden items-center gap-2 text-[11px] font-medium tracking-wide text-white/75 sm:inline-flex">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
               Vision Board 2027 · 1920 × 1080
             </span>
@@ -1097,7 +1109,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 </p>
               </div>
             ) : (
-              <div className="relative z-10 flex flex-wrap items-start justify-between gap-x-6 gap-y-5 px-2 pt-2 pb-4 sm:gap-x-8 sm:gap-y-6">
+              <div className="relative z-10 flex flex-col gap-3 px-0.5 pt-1 pb-3 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-x-8 md:gap-y-6 md:px-2 md:pt-2 md:pb-4">
                 {state.affirmations.map((text, idx) => {
                   const slotClass =
                     SCATTER_PRESETS[(idx + scatterSeed) % SCATTER_PRESETS.length];
@@ -1108,7 +1120,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                   return (
                     <div
                       key={idx}
-                      className={`group relative w-full transition-transform duration-300 ease-out hover:rotate-0 md:w-auto ${slotClass}`}
+                      className={`group relative transition-transform duration-300 ease-out hover:rotate-0 md:w-auto ${slotClass}`}
                     >
                       {isEditing ? (
                         <div className="rounded-2xl border border-[var(--accent-border)] bg-white/85 p-3 shadow-sm backdrop-blur-md dark:bg-[#1E283B]/90">
@@ -1149,7 +1161,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                           </div>
                         </div>
                       ) : (
-                        <div className="relative inline-block max-w-full rounded-2xl px-3 py-2 pr-7 transition-colors hover:bg-white/40 dark:hover:bg-white/8">
+                        <div className="relative inline-block max-w-full rounded-2xl px-2.5 py-1.5 pr-6 transition-colors hover:bg-white/40 sm:px-3 sm:py-2 sm:pr-7 dark:hover:bg-white/8">
                           <button
                             type="button"
                             onClick={() => {
@@ -1161,7 +1173,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                               fontFamily: activeHandwriting.family,
                               fontSynthesisWeight: 'none',
                             }}
-                            className={`cursor-pointer text-left ${
+                            className={`cursor-pointer text-inherit ${
                               isAccent
                                 ? `${activeHandwriting.accentClass} text-[var(--accent-text)]`
                                 : `${activeHandwriting.baseClass} text-[var(--ink)]/90`

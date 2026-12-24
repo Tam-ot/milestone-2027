@@ -305,7 +305,7 @@ export function GoatMascot({ userName, signedIn, activeTab }: GoatMascotProps) {
           onClick={() => setMinimized(true)}
           aria-label="Thu gọn linh vật vào cạnh phải"
           title="Thu gọn linh vật"
-          className="mb-2 mr-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-white/85 text-[var(--muted)] opacity-0 shadow-sm transition group-hover:opacity-100 hover:border-[var(--accent-border)] hover:text-[var(--ink)] focus-visible:opacity-100 dark:bg-[#1E293B]/90"
+          className="mb-1 mr-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-white/85 text-[var(--muted)] opacity-75 shadow-sm transition sm:mb-2 sm:opacity-0 sm:group-hover:opacity-100 hover:border-[var(--accent-border)] hover:text-[var(--ink)] focus-visible:opacity-100 dark:bg-[#1E293B]/90"
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -325,7 +325,7 @@ export function GoatMascot({ userName, signedIn, activeTab }: GoatMascotProps) {
             src={MOOD_SPRITES[line.mood]}
             alt="Linh vật dê 2027 Bé Mùi"
             draggable={false}
-            className="h-24 w-24 object-contain drop-shadow-[0_10px_14px_rgba(15,23,42,0.2)] transition-transform duration-200 hover:scale-105 active:scale-95 sm:h-28 sm:w-28 dark:drop-shadow-[0_12px_18px_rgba(0,0,0,0.55)]"
+            className="h-16 w-16 object-contain drop-shadow-[0_10px_14px_rgba(15,23,42,0.2)] transition-transform duration-200 hover:scale-105 active:scale-95 sm:h-24 sm:w-24 lg:h-28 lg:w-28 dark:drop-shadow-[0_12px_18px_rgba(0,0,0,0.55)]"
           />
         </button>
       </div>

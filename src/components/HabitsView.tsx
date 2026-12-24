@@ -161,7 +161,7 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
           const pct = Math.min(100, Math.round((weekDone / habit.targetPerWeek) * 100));
 
           return (
-            <article key={habit.id} className="habit-card bento-card rounded-2xl p-4 sm:p-5">
+            <article key={habit.id} className="habit-card bento-card min-w-0 overflow-hidden rounded-2xl p-3.5 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -197,8 +197,60 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
                 </div>
               </div>
 
-              {/* 10-day touch-friendly strip */}
-              <div className="scroll-strip mt-4 flex gap-2 overflow-x-auto pb-1">
+              {/* Mobile: compact 7-day grid fitting 100% viewport width (zero horizontal overflow) */}
+              <div className="mt-3.5 grid grid-cols-7 gap-1 sm:hidden">
+                {last7.map((dateStr, idx) => {
+                  const done = Boolean(habit.logs[dateStr]);
+                  const isToday = idx === last7.length - 1;
+                  const [y, m, d] = dateStr.split('-').map(Number);
+                  const wd = DAY_SHORT_VI[new Date(y, m - 1, d).getDay()];
+
+                  return (
+                    <button
+                      key={dateStr}
+                      type="button"
+                      onClick={(e) => toggleDay(habit.id, dateStr, e.currentTarget)}
+                      aria-pressed={done}
+                      className={`touch-press flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-xl border py-2 transition ${
+                        done
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_4px_12px_-4px_var(--accent-shadow)]'
+                          : isToday
+                            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70'
+                      }`}
+                    >
+                      <span
+                        className={`text-[9.5px] font-semibold ${
+                          done ? 'opacity-90' : 'text-[var(--muted)]'
+                        }`}
+                      >
+                        {isToday ? 'Nay' : wd}
+                      </span>
+                      <span className="font-mono-num text-[11px] font-bold">
+                        {String(d).padStart(2, '0')}
+                      </span>
+                      <span
+                        style={
+                          done
+                            ? {
+                                backgroundColor:
+                                  'color-mix(in srgb, var(--accent-ink) 20%, transparent)',
+                              }
+                            : undefined
+                        }
+                        className={`flex h-4 w-4 items-center justify-center rounded-full ${
+                          done ? '' : 'bg-[var(--surface)]'
+                        }`}
+                      >
+                        {done && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tablet & Desktop: full 10-day strip */}
+              <div className="scroll-strip mt-4 hidden gap-2 overflow-x-auto pb-1 sm:flex">
                 {days.map((dateStr, idx) => {
                   const done = Boolean(habit.logs[dateStr]);
                   const isToday = idx === days.length - 1;
