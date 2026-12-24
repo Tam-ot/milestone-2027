@@ -16,6 +16,7 @@ import {
   FOCUS_TRACKS,
   FocusSoundEngine,
   formatTimerMmSs,
+  getNextFocusTrackIndex,
   playCompletionChime,
   type FocusTrackId,
 } from '../lib/focusAudio';
@@ -292,6 +293,16 @@ export function FocusView({ onNotify }: FocusViewProps) {
   const [volume, setVolume] = useState(0.55);
   const [muted, setMuted] = useState(false);
 
+  const trackIndexRef = useRef(trackIndex);
+  const volumeRef = useRef(volume);
+  const mutedRef = useRef(muted);
+  const musicPlayingRef = useRef(musicPlaying);
+  const pausedByTimerRef = useRef(false);
+  trackIndexRef.current = trackIndex;
+  volumeRef.current = volume;
+  mutedRef.current = muted;
+  musicPlayingRef.current = musicPlaying;
+
   const activeTrack = FOCUS_TRACKS[trackIndex];
   const musicTracks = FOCUS_TRACKS.map((track, idx) => ({ track, idx })).filter((x) =>
     Boolean(x.track.audioSrc),
@@ -329,6 +340,7 @@ export function FocusView({ onNotify }: FocusViewProps) {
         setCompletedSessions((s) => s + 1);
         setCompletedMinutes((m) => m + selectedMinutes);
         playCompletionChime();
+        pausedByTimerRef.current = false;
         if (stopMusicOnEnd) {
           engineRef.current?.pause();
           setMusicPlaying(false);
@@ -360,33 +372,81 @@ export function FocusView({ onNotify }: FocusViewProps) {
   }, [musicPlaying, dragging]);
 
   const handleTrackEnded = () => {
-    setMusicPlaying(false);
+    const engine = engineRef.current;
+    if (!engine) {
+      setMusicPlaying(false);
+      setMusicPos(0);
+      return;
+    }
+    const nextIdx = getNextFocusTrackIndex(trackIndexRef.current);
+    const nextTrack = FOCUS_TRACKS[nextIdx];
+    trackIndexRef.current = nextIdx;
+    setTrackIndex(nextIdx);
+    setTrackDuration(nextTrack.durationSec);
     setMusicPos(0);
+    engine.setVolume(mutedRef.current ? 0 : volumeRef.current);
+    engine.play(nextTrack.id, 0, handleTrackEnded, setTrackDuration, () => {
+      setMusicPlaying(false);
+    });
+    setMusicPlaying(true);
+  };
+
+  const pauseMusicForTimer = (allowAutoResume: boolean) => {
+    if (!stopMusicOnEnd || !musicPlayingRef.current) return;
+    const engine = engineRef.current;
+    if (!engine) return;
+    const pausedAt = engine.pause();
+    setMusicPos(pausedAt);
+    setMusicPlaying(false);
+    pausedByTimerRef.current = allowAutoResume;
   };
 
   const selectPreset = (mins: number) => {
     setTimerRunning(false);
     endTimestampRef.current = null;
+    pauseMusicForTimer(false);
+    pausedByTimerRef.current = false;
     setSelectedMinutes(mins);
     setRemainingSec(mins * 60);
   };
 
   const toggleTimer = () => {
+    if (timerRunning) {
+      setTimerRunning(false);
+      pauseMusicForTimer(true);
+      return;
+    }
     if (remainingSec <= 0) {
       setRemainingSec(selectedMinutes * 60);
     }
-    setTimerRunning((prev) => !prev);
+    setTimerRunning(true);
+    if (pausedByTimerRef.current && !musicPlayingRef.current) {
+      const engine = engineRef.current;
+      if (engine) {
+        const startAt = musicPos >= trackDuration - 0.5 ? 0 : musicPos;
+        engine.setVolume(mutedRef.current ? 0 : volumeRef.current);
+        engine.play(activeTrack.id, startAt, handleTrackEnded, setTrackDuration, () => {
+          setMusicPlaying(false);
+        });
+        setMusicPos(startAt);
+        setMusicPlaying(true);
+      }
+      pausedByTimerRef.current = false;
+    }
   };
 
   const resetTimer = () => {
     setTimerRunning(false);
     endTimestampRef.current = null;
+    pauseMusicForTimer(false);
+    pausedByTimerRef.current = false;
     setRemainingSec(selectedMinutes * 60);
   };
 
   const toggleMusic = () => {
     const engine = engineRef.current;
     if (!engine) return;
+    pausedByTimerRef.current = false;
     if (musicPlaying) {
       const pausedAt = engine.pause();
       setMusicPos(pausedAt);
@@ -394,7 +454,9 @@ export function FocusView({ onNotify }: FocusViewProps) {
     } else {
       const startAt = musicPos >= trackDuration - 0.5 ? 0 : musicPos;
       engine.setVolume(muted ? 0 : volume);
-      engine.play(activeTrack.id, startAt, handleTrackEnded, setTrackDuration);
+      engine.play(activeTrack.id, startAt, handleTrackEnded, setTrackDuration, () => {
+        setMusicPlaying(false);
+      });
       setMusicPos(startAt);
       setMusicPlaying(true);
     }
@@ -403,6 +465,7 @@ export function FocusView({ onNotify }: FocusViewProps) {
   const switchTrack = (nextIdx: number) => {
     const normalized = (nextIdx + FOCUS_TRACKS.length) % FOCUS_TRACKS.length;
     const nextTrack = FOCUS_TRACKS[normalized];
+    trackIndexRef.current = normalized;
     setTrackIndex(normalized);
     setTrackDuration(nextTrack.durationSec);
     setMusicPos(0);
@@ -410,7 +473,9 @@ export function FocusView({ onNotify }: FocusViewProps) {
     if (!engine) return;
     if (musicPlaying) {
       engine.setVolume(muted ? 0 : volume);
-      engine.play(nextTrack.id, 0, handleTrackEnded, setTrackDuration);
+      engine.play(nextTrack.id, 0, handleTrackEnded, setTrackDuration, () => {
+        setMusicPlaying(false);
+      });
     } else {
       engine.setTrack(nextTrack.id);
     }
@@ -608,7 +673,7 @@ export function FocusView({ onNotify }: FocusViewProps) {
                   onChange={(e) => setStopMusicOnEnd(e.target.checked)}
                   className="h-3.5 w-3.5 accent-[var(--accent)]"
                 />
-                Tự tắt nhạc khi hết giờ
+                Tự dừng nhạc khi dừng / hết giờ Focus
               </label>
             </div>
 

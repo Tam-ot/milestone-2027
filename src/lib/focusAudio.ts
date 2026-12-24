@@ -118,6 +118,10 @@ export function formatTimerMmSs(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+export function getNextFocusTrackIndex(currentIndex: number): number {
+  return (currentIndex + 1 + FOCUS_TRACKS.length) % FOCUS_TRACKS.length;
+}
+
 const SYNTH_SAMPLE_RATE = 22050;
 const TWO_PI = Math.PI * 2;
 
@@ -518,6 +522,7 @@ export class FocusSoundEngine {
     offsetSec = 0,
     onEnded?: () => void,
     onDuration?: (dur: number) => void,
+    onError?: () => void,
   ): void {
     const meta = getTrackMeta(trackId);
     this.stopAllSilently();
@@ -586,9 +591,8 @@ export class FocusSoundEngine {
         playPromise.catch(() => {
           if (this.playToken !== token) return;
           this.playing = false;
-          const cb = this.onEndedCb;
           this.onEndedCb = null;
-          cb?.();
+          onError?.();
         });
       }
       return;

@@ -27,7 +27,12 @@ import {
 } from './analytics';
 import { DEFAULT_PALETTE } from './themes';
 import { isValidGoogleClientId } from './googleAuth';
-import { FOCUS_PRESET_MINUTES, FOCUS_TRACKS, formatTimerMmSs } from './focusAudio';
+import {
+  FOCUS_PRESET_MINUTES,
+  FOCUS_TRACKS,
+  formatTimerMmSs,
+  getNextFocusTrackIndex,
+} from './focusAudio';
 import { getMascotWelcomeGreeting } from '../components/GoatMascot';
 import { buildDailyReminderSummary, isReminderDueToday } from './reminders';
 import { isValidSupabaseConfig } from './supabaseSync';
@@ -295,6 +300,8 @@ describe('2027 calendar & progress logic', () => {
     expect(synthTracks).toHaveLength(5);
     expect(mp3Tracks.every((t) => t.audioSrc?.startsWith('/audio/') && t.audioSrc.endsWith('.mp3'))).toBe(true);
     expect(new Set(FOCUS_TRACKS.map((t) => t.id)).size).toBe(10);
+    expect(getNextFocusTrackIndex(0)).toBe(1);
+    expect(getNextFocusTrackIndex(FOCUS_TRACKS.length - 1)).toBe(0);
     expect(formatTimerMmSs(60 * 60)).toBe('60:00');
     expect(formatTimerMmSs(5 * 60 + 9)).toBe('05:09');
     expect(formatTimerMmSs(-3)).toBe('00:00');
