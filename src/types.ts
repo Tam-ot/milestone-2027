@@ -6,11 +6,18 @@ export type Priority = 'high' | 'medium' | 'low';
 
 export type KanbanStatus = 'backlog' | 'planned' | 'doing' | 'done';
 
-export type NavTab = 'vision' | 'goals' | 'kanban' | 'calendar' | 'habits';
+export type NavTab = 'vision' | 'goals' | 'kanban' | 'calendar' | 'habits' | 'focus' | 'analytics';
 
 export type HandwritingFontId = 'playwrite' | 'dancing' | 'charm' | 'patrick' | 'mali';
 
 export type CalendarGlassMode = 'clear' | 'frosted' | 'blur';
+
+export type ColorPaletteId =
+  | 'amber-horizon'
+  | 'azure-dream'
+  | 'velvet-nebula'
+  | 'emerald-meadow'
+  | 'frost-iris';
 
 export const HANDWRITING_FONTS: Record<
   HandwritingFontId,
@@ -112,9 +119,30 @@ export interface Habit {
   logs: Record<string, boolean>; // YYYY-MM-DD -> completed
 }
 
+export interface UserAccount {
+  name: string;
+  email: string;
+  bio: string;
+  avatar?: string;
+  signedIn: boolean;
+  provider?: 'local' | 'google';
+  googleSub?: string;
+  lastSignedInAt?: string;
+}
+
+export interface ReminderSettings {
+  enabled: boolean;
+  /** Daily reminder time in 24h HH:MM format, e.g. "08:30" */
+  time: string;
+  /** ISO date YYYY-MM-DD when today's reminder was last delivered */
+  lastNotifiedDate?: string;
+}
+
 export interface PlannerState {
   version: number;
   theme: 'light' | 'dark';
+  palette: ColorPaletteId;
+  account: UserAccount;
   northStar: string;
   motto: string;
   keywords: string[];
@@ -122,6 +150,7 @@ export interface PlannerState {
   visionBoardImage?: string;
   affirmationFont: HandwritingFontId;
   calendarGlass: CalendarGlassMode;
+  reminders: ReminderSettings;
   affirmations: string[];
   visionCards: VisionCard[];
   goals: Goal[];

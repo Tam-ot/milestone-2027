@@ -163,3 +163,132 @@ export function formatDateVi(dateStr?: string): string {
   if (!y || !m || !d) return dateStr;
   return `${d}/${m}/${y}`;
 }
+
+export interface VietnamHoliday2027 {
+  date: string;
+  name: string;
+  shortName: string;
+  kind: 'public' | 'special';
+  lunarLabel?: string;
+}
+
+/**
+ * Official Vietnam public holidays & notable cultural/special observances in 2027 (Year of Đinh Mùi).
+ */
+export const VIETNAM_HOLIDAYS_2027: readonly VietnamHoliday2027[] = [
+  { date: '2027-01-01', name: 'Tết Dương lịch', shortName: 'Tết DL', kind: 'public' },
+  {
+    date: '2027-01-30',
+    name: 'Lễ cúng Ông Công Ông Táo',
+    shortName: 'Ông Táo',
+    kind: 'special',
+    lunarLabel: '23/12 ÂL',
+  },
+  { date: '2027-02-03', name: 'Ngày thành lập Đảng CSVN', shortName: '3/2', kind: 'special' },
+  {
+    date: '2027-02-05',
+    name: 'Giao thừa Tết Đinh Mùi',
+    shortName: 'Giao thừa',
+    kind: 'public',
+    lunarLabel: '29 Tết ÂL',
+  },
+  {
+    date: '2027-02-06',
+    name: 'Mùng 1 Tết Nguyên Đán Đinh Mùi',
+    shortName: 'Mùng 1',
+    kind: 'public',
+    lunarLabel: '1/1 ÂL',
+  },
+  {
+    date: '2027-02-07',
+    name: 'Mùng 2 Tết Nguyên Đán',
+    shortName: 'Mùng 2',
+    kind: 'public',
+    lunarLabel: '2/1 ÂL',
+  },
+  {
+    date: '2027-02-08',
+    name: 'Mùng 3 Tết Nguyên Đán',
+    shortName: 'Mùng 3',
+    kind: 'public',
+    lunarLabel: '3/1 ÂL',
+  },
+  { date: '2027-02-14', name: 'Lễ Tình nhân (Valentine)', shortName: 'Valentine', kind: 'special' },
+  {
+    date: '2027-02-20',
+    name: 'Rằm tháng Giêng (Tết Nguyên Tiêu)',
+    shortName: 'Rằm T1',
+    kind: 'special',
+    lunarLabel: '15/1 ÂL',
+  },
+  { date: '2027-02-27', name: 'Ngày Thầy thuốc Việt Nam', shortName: '27/2', kind: 'special' },
+  { date: '2027-03-08', name: 'Ngày Quốc tế Phụ nữ', shortName: '8/3', kind: 'special' },
+  { date: '2027-03-26', name: 'Ngày thành lập Đoàn TNCS HCM', shortName: '26/3', kind: 'special' },
+  {
+    date: '2027-04-16',
+    name: 'Giỗ Tổ Hùng Vương',
+    shortName: 'Giỗ Tổ',
+    kind: 'public',
+    lunarLabel: '10/3 ÂL',
+  },
+  {
+    date: '2027-04-30',
+    name: 'Ngày Giải phóng miền Nam, thống nhất đất nước',
+    shortName: '30/4',
+    kind: 'public',
+  },
+  { date: '2027-05-01', name: 'Ngày Quốc tế Lao động', shortName: '1/5', kind: 'public' },
+  { date: '2027-05-19', name: 'Ngày sinh Chủ tịch Hồ Chí Minh', shortName: '19/5', kind: 'special' },
+  {
+    date: '2027-05-20',
+    name: 'Lễ Phật Đản',
+    shortName: 'Phật Đản',
+    kind: 'special',
+    lunarLabel: '15/4 ÂL',
+  },
+  { date: '2027-06-01', name: 'Ngày Quốc tế Thiếu nhi', shortName: '1/6', kind: 'special' },
+  {
+    date: '2027-06-09',
+    name: 'Tết Đoan Ngọ',
+    shortName: 'Đoan Ngọ',
+    kind: 'special',
+    lunarLabel: '5/5 ÂL',
+  },
+  { date: '2027-06-28', name: 'Ngày Gia đình Việt Nam', shortName: '28/6', kind: 'special' },
+  { date: '2027-07-27', name: 'Ngày Thương binh - Liệt sĩ', shortName: '27/7', kind: 'special' },
+  {
+    date: '2027-08-16',
+    name: 'Lễ Vu Lan (Rằm tháng Bảy)',
+    shortName: 'Vu Lan',
+    kind: 'special',
+    lunarLabel: '15/7 ÂL',
+  },
+  { date: '2027-08-19', name: 'Cách mạng Tháng Tám thành công', shortName: '19/8', kind: 'special' },
+  { date: '2027-09-02', name: 'Ngày Quốc khánh Việt Nam', shortName: 'Quốc khánh', kind: 'public' },
+  {
+    date: '2027-09-15',
+    name: 'Tết Trung Thu',
+    shortName: 'Trung Thu',
+    kind: 'special',
+    lunarLabel: '15/8 ÂL',
+  },
+  { date: '2027-10-20', name: 'Ngày Phụ nữ Việt Nam', shortName: '20/10', kind: 'special' },
+  { date: '2027-11-20', name: 'Ngày Nhà giáo Việt Nam', shortName: '20/11', kind: 'special' },
+  { date: '2027-11-24', name: 'Ngày Văn hóa Việt Nam', shortName: 'Văn hóa VN', kind: 'public' },
+  { date: '2027-12-22', name: 'Ngày thành lập QĐND Việt Nam', shortName: '22/12', kind: 'special' },
+  { date: '2027-12-25', name: 'Lễ Giáng sinh (Noel)', shortName: 'Giáng sinh', kind: 'special' },
+];
+
+export const VIETNAM_HOLIDAYS_BY_DATE: ReadonlyMap<string, VietnamHoliday2027[]> = (() => {
+  const map = new Map<string, VietnamHoliday2027[]>();
+  for (const h of VIETNAM_HOLIDAYS_2027) {
+    const list = map.get(h.date);
+    if (list) list.push(h);
+    else map.set(h.date, [h]);
+  }
+  return map;
+})();
+
+export function getVietnamHolidaysByDate(dateStr: string): VietnamHoliday2027[] {
+  return VIETNAM_HOLIDAYS_BY_DATE.get(dateStr) ?? [];
+}

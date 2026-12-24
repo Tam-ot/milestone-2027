@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
@@ -14,6 +14,7 @@ import {
   Plus,
   Rocket,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Sprout,
   Sun,
@@ -34,7 +35,10 @@ import {
   DEFAULT_VISION_BOARD_IMAGE,
   getGoalProgress,
   getQuarterStats,
+  splitAffirmationLines,
 } from '../lib/storage';
+import { ensureHandwritingFontLoaded } from '../lib/perf';
+import { ThemePalettePicker } from './ThemePalettePicker';
 
 gsap.registerPlugin(useGSAP);
 
@@ -53,6 +57,17 @@ const HANDWRITING_FONT_IDS: HandwritingFontId[] = [
   'mali',
 ];
 
+// Asymmetric free-form scatter presets (mixing narrow, wide & centered beats so it never forms 2 columns)
+const SCATTER_PRESETS = [
+  'md:max-w-[330px] md:ml-1 md:mt-0 -rotate-[2.1deg]',
+  'md:max-w-[430px] md:mr-2 md:mt-6 rotate-[1.6deg]',
+  'md:basis-[72%] md:max-w-[520px] md:mx-auto md:my-1 rotate-[0.9deg] md:text-center',
+  'md:max-w-[360px] md:ml-6 md:mt-2 -rotate-[1.9deg]',
+  'md:max-w-[350px] md:mr-4 md:mt-8 rotate-[1.8deg]',
+  'md:basis-[68%] md:max-w-[490px] md:mx-auto md:mt-1 -rotate-[1.1deg] md:text-center',
+  'md:max-w-[370px] md:ml-10 md:mt-4 rotate-[1.4deg]',
+];
+
 const QUARTER_VISUALS: Record<
   Quarter,
   {
@@ -65,9 +80,9 @@ const QUARTER_VISUALS: Record<
   Q1: {
     icon: Sprout,
     orbClass:
-      'bg-gradient-to-br from-teal-400/90 to-emerald-600/90 text-white dark:from-[#E05A6D] dark:to-[#B94A67] dark:text-[#FFF5F6]',
-    barClass: 'from-teal-500 to-emerald-400 dark:from-[#E05A6D] dark:to-[#C96B84]',
-    glowClass: 'bg-teal-400/25 dark:bg-[#E05A6D]/25',
+      'bg-gradient-to-br from-[var(--accent)] to-[var(--accent-hover)] text-[var(--accent-ink)]',
+    barClass: 'from-[var(--accent)] to-[var(--art-secondary)]',
+    glowClass: 'bg-[var(--accent-soft)]',
   },
   Q2: {
     icon: Rocket,
@@ -109,6 +124,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
   const [newAffirmation, setNewAffirmation] = useState('');
   const [editingAffIdx, setEditingAffIdx] = useState<number | null>(null);
   const [editingAffText, setEditingAffText] = useState('');
+  const [scatterSeed, setScatterSeed] = useState(0);
 
   const yearInfo = getYear2027Progress();
 
@@ -123,33 +139,68 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
   const bestStreak = state.habits.reduce((max, h) => Math.max(max, computeStreak(h.logs)), 0);
   const nextEvent = [...state.events].sort((a, b) => a.date.localeCompare(b.date))[0];
 
+  useEffect(() => {
+    ensureHandwritingFontLoaded(state.affirmationFont);
+  }, [state.affirmationFont]);
+
   useGSAP(
     () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
       gsap.from('.vision-reveal', {
-        y: 16,
+        y: 10,
         opacity: 0,
-        duration: 0.42,
-        stagger: 0.045,
-        ease: 'power3.out',
+        duration: 0.28,
+        stagger: 0.03,
+        ease: 'power2.out',
         clearProps: 'transform,opacity',
       });
 
-      // Lightweight pointer-reactive glow on fine-pointer (desktop) devices
+      // Zero-blur, compositor-only pointer spotlight with cached bounding rect (no layout thrashing)
       const heroEl = heroRef.current;
       const glowEl = glowRef.current;
       if (heroEl && glowEl && window.matchMedia('(pointer: fine)').matches) {
-        const xTo = gsap.quickTo(glowEl, 'x', { duration: 0.45, ease: 'power3.out' });
-        const yTo = gsap.quickTo(glowEl, 'y', { duration: 0.45, ease: 'power3.out' });
+        gsap.set(glowEl, { xPercent: -50, yPercent: -50, opacity: 0 });
+        const xTo = gsap.quickTo(glowEl, 'x', { duration: 0.12, ease: 'power2.out' });
+        const yTo = gsap.quickTo(glowEl, 'y', { duration: 0.12, ease: 'power2.out' });
 
-        const onMove = (e: MouseEvent) => {
-          const rect = heroEl.getBoundingClientRect();
-          xTo(e.clientX - rect.left - 140);
-          yTo(e.clientY - rect.top - 140);
+        let rect = heroEl.getBoundingClientRect();
+        let rectDirty = false;
+        const markDirty = () => {
+          rectDirty = true;
         };
-        heroEl.addEventListener('mousemove', onMove);
-        return () => heroEl.removeEventListener('mousemove', onMove);
+
+        const onEnter = (e: PointerEvent) => {
+          rect = heroEl.getBoundingClientRect();
+          rectDirty = false;
+          gsap.set(glowEl, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+          gsap.to(glowEl, { opacity: 1, duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
+        };
+        const onMove = (e: PointerEvent) => {
+          if (rectDirty) {
+            rect = heroEl.getBoundingClientRect();
+            rectDirty = false;
+          }
+          xTo(e.clientX - rect.left);
+          yTo(e.clientY - rect.top);
+        };
+        const onLeave = () => {
+          gsap.to(glowEl, { opacity: 0, duration: 0.22, ease: 'power2.out', overwrite: 'auto' });
+        };
+
+        heroEl.addEventListener('pointerenter', onEnter, { passive: true });
+        heroEl.addEventListener('pointermove', onMove, { passive: true });
+        heroEl.addEventListener('pointerleave', onLeave, { passive: true });
+        window.addEventListener('resize', markDirty, { passive: true });
+        window.addEventListener('scroll', markDirty, { passive: true });
+
+        return () => {
+          heroEl.removeEventListener('pointerenter', onEnter);
+          heroEl.removeEventListener('pointermove', onMove);
+          heroEl.removeEventListener('pointerleave', onLeave);
+          window.removeEventListener('resize', markDirty);
+          window.removeEventListener('scroll', markDirty);
+        };
       }
     },
     { scope: containerRef },
@@ -275,13 +326,14 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         <img
           src={boardImageSrc}
           alt="Vision Board năm 2027 (chuẩn 1920×1080)"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
 
         {/* Balanced atmospheric scrim — fades away when both panels collapse so Vision Board shines 100% */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08101A]/75 via-[#08101A]/35 to-[#08101A]/20 transition-opacity duration-500 ${
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08101A]/75 via-[#08101A]/35 to-[#08101A]/20 transition-opacity duration-350 ${
             northStarCollapsed && countdownCollapsed
               ? 'opacity-0'
               : northStarCollapsed
@@ -291,16 +343,16 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         />
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08101A]/65 via-transparent to-[#08101A]/20 transition-opacity duration-500 ${
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08101A]/65 via-transparent to-[#08101A]/20 transition-opacity duration-350 ${
             northStarCollapsed && countdownCollapsed ? 'opacity-25' : 'opacity-100'
           }`}
         />
 
-        {/* GPU-composited pointer glow */}
+        {/* Zero-blur pointer spotlight layered ABOVE glass (normal alpha blend avoids Chromium backdrop-filter seam clipping) */}
         <div
           ref={glowRef}
           aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -left-10 h-72 w-72 rounded-full bg-teal-300/20 blur-3xl will-change-transform"
+          className="pointer-spotlight pointer-events-none absolute top-0 left-0 z-20 h-80 w-80 rounded-full opacity-0"
         />
 
         {/* Collapsed Left Edge Handle (North Star 2027) */}
@@ -309,7 +361,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
           onClick={() => setNorthStarCollapsed(false)}
           aria-label="Mở rộng North Star 2027"
           title="Mở lại North Star 2027"
-          className={`crystal-glass-handle touch-press absolute top-1/2 left-0 z-30 flex h-16 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-r-2xl border-l-0 text-white transition-all duration-300 hover:w-11 ${
+          className={`crystal-glass-handle touch-press absolute top-1/2 left-0 z-30 flex h-16 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-r-2xl border-l-0 text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             northStarCollapsed
               ? 'translate-x-0 opacity-100'
               : 'pointer-events-none -translate-x-full opacity-0'
@@ -324,7 +376,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
           onClick={() => setCountdownCollapsed(false)}
           aria-label="Mở rộng thời gian đếm ngược"
           title="Mở lại thời gian đếm ngược"
-          className={`crystal-glass-handle touch-press absolute top-1/2 right-0 z-30 flex h-16 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-2xl border-r-0 text-white transition-all duration-300 hover:w-11 ${
+          className={`crystal-glass-handle touch-press absolute top-1/2 right-0 z-30 flex h-16 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-2xl border-r-0 text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             countdownCollapsed
               ? 'translate-x-0 opacity-100'
               : 'pointer-events-none translate-x-full opacity-0'
@@ -335,23 +387,31 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
 
         {/* Main Hero Content Grid: Left Liquid Glass Panel + Right Floating Countdown */}
         <div className="relative z-10 flex min-h-[540px] flex-col justify-between gap-6 p-4 sm:min-h-[590px] sm:p-7 lg:p-8">
-          <div className="grid flex-1 items-center gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(240px,0.85fr)] xl:grid-cols-[minmax(0,1.8fr)_minmax(260px,0.8fr)]">
+          <div className="grid flex-1 items-center gap-5 lg:grid-cols-[minmax(0,1.55fr)_auto] xl:grid-cols-[minmax(0,1.7fr)_auto]">
             {/* LEFT: Primary Liquid Glass Panel (North Star + Horizontal 4-Quarter Roadmap at bottom) */}
             <div
-              className={`hero-liquid-glass relative overflow-hidden rounded-3xl p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-7 ${
+              className={`hero-liquid-glass relative overflow-hidden rounded-3xl p-5 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-7 ${
                 northStarCollapsed
                   ? 'pointer-events-none -translate-x-[112%] opacity-0'
                   : 'translate-x-0 opacity-100'
               }`}
             >
-              {/* Top-edge luminous specular flare */}
+              {/* Top-edge luminous specular flare (pure gradient, zero blur filter) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-px left-1/4 h-[2px] w-1/2 bg-gradient-to-r from-transparent via-teal-200/95 to-transparent"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%)',
+                }}
+                className="pointer-events-none absolute -top-px left-1/4 h-[2px] w-1/2 opacity-85"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-10 left-1/3 h-20 w-44 rounded-full bg-teal-300/25 blur-2xl"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at 50% 0%, var(--mesh-1), transparent 70%)',
+                }}
+                className="pointer-events-none absolute inset-x-0 top-0 h-20"
               />
 
               {/* Collapse North Star button at top-right corner */}
@@ -360,15 +420,15 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 onClick={() => setNorthStarCollapsed(true)}
                 aria-label="Thu gọn North Star 2027 sang cạnh trái"
                 title="Thu gọn để xem Vision Board"
-                className="crystal-glass-handle touch-press absolute top-4 right-4 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white transition-all"
+                className="crystal-glass-handle touch-press absolute top-4 right-4 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white"
               >
                 <ChevronLeft className="h-4 w-4 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]" />
               </button>
 
               <div className="relative z-10 space-y-4">
                 <div className="flex flex-wrap items-center gap-2 pr-10">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] text-teal-200/95 uppercase">
-                    <Compass className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] text-white/90 uppercase">
+                    <Compass className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                     NORTH STAR 2027
                   </span>
                   <span aria-hidden="true" className="h-px w-8 bg-white/30" />
@@ -394,19 +454,19 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                       value={heroTitle}
                       onChange={(e) => setHeroTitle(e.target.value)}
                       placeholder="Chủ đề năm 2027..."
-                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-base font-semibold text-white placeholder:text-white/50 focus:border-teal-300 focus:outline-none"
+                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-base font-semibold text-white placeholder:text-white/50 focus:border-[var(--accent)] focus:outline-none"
                     />
                     <input
                       value={heroKeywords}
                       onChange={(e) => setHeroKeywords(e.target.value)}
                       placeholder="Từ khóa cách nhau bởi dấu phẩy (VD: Chủ động, Sáng tạo, Bền bỉ)"
-                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/90 placeholder:text-white/50 focus:border-teal-300 focus:outline-none"
+                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/90 placeholder:text-white/50 focus:border-[var(--accent)] focus:outline-none"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={saveHero}
-                        className="touch-press cursor-pointer rounded-xl bg-teal-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-teal-300 dark:bg-[#E05A6D] dark:text-[#FFF5F6] dark:hover:bg-[#EA6D7E]"
+                        className="touch-press cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                       >
                         Lưu chủ đề
                       </button>
@@ -422,16 +482,48 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 ) : (
                   <>
                     <h1 className="font-display pr-8 text-2xl leading-[1.15] font-extrabold tracking-tight text-white sm:text-4xl">
-                      <span className="bg-gradient-to-r from-white via-teal-100 to-amber-200 bg-clip-text text-transparent">
-                        {state.northStar}
-                      </span>
+                      {state.northStar.split(/(2027)/g).map((part, i) =>
+                        part === '2027' ? (
+                          <span
+                            key={i}
+                            style={{
+                              fontFamily: activeHandwriting.family,
+                              fontWeight: 400,
+                              fontSynthesisWeight: 'none',
+                              backgroundImage:
+                                'linear-gradient(100deg, color-mix(in srgb, var(--accent) 42%, #ffffff) 0%, #ffffff 48%, color-mix(in srgb, var(--art-secondary) 48%, #ffffff) 100%)',
+                              filter: 'drop-shadow(0 0 16px var(--accent-shadow))',
+                            }}
+                            className="-mx-1.5 inline-block -rotate-2 bg-clip-text px-2.5 py-1 text-[1.12em] leading-[1.3] italic text-transparent"
+                          >
+                            2027
+                          </span>
+                        ) : (
+                          <span
+                            key={i}
+                            style={{
+                              backgroundImage:
+                                'linear-gradient(95deg, #ffffff 0%, #ffffff 55%, color-mix(in srgb, var(--accent) 26%, #ffffff) 100%)',
+                            }}
+                            className="bg-clip-text text-transparent"
+                          >
+                            {part}
+                          </span>
+                        ),
+                      )}
                     </h1>
 
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={() => onNavigate('goals')}
-                        className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-400 to-sky-400 px-4 py-2 text-xs font-bold text-slate-950 shadow-md shadow-teal-500/20 hover:brightness-105 dark:from-[#E05A6D] dark:to-[#C84B62] dark:text-[#FFF5F6] dark:shadow-[#E05A6D]/30"
+                        style={{
+                          background:
+                            'linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%)',
+                          color: 'var(--accent-ink)',
+                          boxShadow: '0 8px 20px -8px var(--accent-shadow)',
+                        }}
+                        className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold hover:brightness-105"
                       >
                         Mục tiêu 2027
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -447,7 +539,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                         {state.keywords.map((kw) => (
                           <span
                             key={kw}
-                            className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-medium text-teal-100/90"
+                            className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-medium text-white/85"
                           >
                             # {kw}
                           </span>
@@ -469,7 +561,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                       return (
                         <div
                           key={q}
-                          className="group/q flex w-[210px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-3 transition hover:border-teal-300/45 hover:bg-white/[0.12] sm:w-auto"
+                          className="group/q flex w-[210px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.06] p-3 transition hover:border-[var(--accent-border)] hover:bg-white/[0.12] sm:w-auto"
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <div className="flex min-w-0 items-center gap-2">
@@ -534,7 +626,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
 
             {/* RIGHT: Floating Liquid Glass Countdown Card (preserving ring + ambient orbit + right-edge collapse) */}
             <div
-              className={`flex flex-col items-stretch gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] lg:items-end lg:self-start lg:pt-2 ${
+              className={`flex flex-col items-stretch gap-3 transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] lg:items-end lg:self-start lg:pt-2 ${
                 countdownCollapsed
                   ? 'pointer-events-none translate-x-[115%] opacity-0'
                   : 'translate-x-0 opacity-100'
@@ -547,7 +639,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                   onClick={() => setCountdownCollapsed(true)}
                   aria-label="Thu gọn đồng hồ đếm ngược sang cạnh phải"
                   title="Thu gọn để xem Vision Board"
-                  className="crystal-glass-handle touch-press absolute top-3 right-3 z-20 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white transition-all"
+                  className="crystal-glass-handle touch-press absolute top-3 right-3 z-20 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white"
                 >
                   <ChevronRight className="h-4 w-4 drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]" />
                 </button>
@@ -566,11 +658,11 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                     strokeWidth="2"
                     strokeDasharray="8 10"
                   />
-                  <circle cx="110" cy="22" r="5" fill="#FBBF24" />
+                  <circle cx="110" cy="22" r="5" fill="var(--accent)" />
                   <defs>
                     <linearGradient id="orbGrad" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#2DD4BF" />
-                      <stop offset="100%" stopColor="#FBBF24" />
+                      <stop offset="0%" stopColor="var(--accent)" />
+                      <stop offset="100%" stopColor="var(--art-secondary)" />
                     </linearGradient>
                   </defs>
                 </svg>
@@ -596,7 +688,8 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                         strokeLinecap="round"
                         strokeDasharray={ringCircumference}
                         strokeDashoffset={ringOffset}
-                        className="text-teal-400 transition-[stroke-dashoffset] duration-700 ease-out dark:text-[#E05A6D]"
+                        style={{ color: 'var(--accent)' }}
+                        className="transition-[stroke-dashoffset] duration-700 ease-out"
                       />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -605,25 +698,25 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                           ? `${yearInfo.daysRemainingToStart}d`
                           : `${yearInfo.percent}%`}
                       </span>
-                      <span className="text-[10px] tracking-wider text-teal-200/85 uppercase">
+                      <span className="text-[10px] tracking-wider text-white/80 uppercase">
                         {yearInfo.phase === 'countdown' ? 'đến 2027' : 'năm 2027'}
                       </span>
                     </div>
                   </div>
-                  <div className="min-w-[126px] space-y-1">
-                    <p className="text-xs font-medium text-teal-200/90">
+                  <div className="space-y-1">
+                    <p className="whitespace-nowrap text-xs font-medium text-white/85">
                       {yearInfo.phase === 'countdown'
                         ? 'Đếm ngược khai mở'
                         : yearInfo.phase === 'active'
                           ? `Ngày ${yearInfo.dayOfYear} / 365`
                           : 'Hoàn tất năm 2027'}
                     </p>
-                    <p className="font-mono-num text-lg font-bold text-white">
+                    <p className="font-mono-num whitespace-nowrap text-lg font-bold text-white">
                       {yearInfo.phase === 'countdown'
                         ? `${yearInfo.daysRemainingToStart} ngày ${yearInfo.hoursRemainingToStart} giờ`
                         : `${avgGoalProgress}% mục tiêu`}
                     </p>
-                    <p className="text-[11px] text-white/70">
+                    <p className="whitespace-nowrap text-[11px] text-white/70">
                       {yearInfo.phase === 'countdown'
                         ? `Đã sẵn sàng ${avgGoalProgress}% mục tiêu`
                         : 'Giữ nhịp mỗi tuần'}
@@ -680,8 +773,8 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         </p>
       )}
 
-      {/* Glassmorphism KPI Strip (between Vision Board Hero and Affirmations) */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {/* Glassmorphism KPI Strip + Spring Theme Navigation Panel on the same row */}
+      <section className="relative z-30 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
         <button
           type="button"
           onClick={() => onNavigate('goals')}
@@ -689,11 +782,15 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-teal-400/22 blur-2xl dark:bg-[#E05A6D]/25"
+            style={{
+              background:
+                'radial-gradient(140px circle at 95% 5%, var(--mesh-1), transparent 70%)',
+            }}
+            className="pointer-events-none absolute inset-0"
           />
           <div className="relative z-10">
-            <div className="flex items-center justify-between text-teal-700 dark:text-[#F3A6B1]">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-500/12 dark:bg-[#E05A6D]/18">
+            <div className="flex items-center justify-between text-[var(--accent-text)]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)]">
                 <Target className="h-4 w-4" />
               </span>
               <ArrowUpRight className="h-4 w-4 opacity-60" />
@@ -712,7 +809,11 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-indigo-400/22 blur-2xl"
+            style={{
+              background:
+                'radial-gradient(120px circle at 95% 5%, rgba(99,102,241,0.15), transparent 70%)',
+            }}
+            className="pointer-events-none absolute inset-0"
           />
           <div className="relative z-10">
             <div className="flex items-center justify-between text-indigo-600 dark:text-indigo-400">
@@ -735,7 +836,11 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-amber-400/25 blur-2xl"
+            style={{
+              background:
+                'radial-gradient(120px circle at 95% 5%, rgba(251,191,36,0.18), transparent 70%)',
+            }}
+            className="pointer-events-none absolute inset-0"
           />
           <div className="relative z-10">
             <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
@@ -756,7 +861,11 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-6 -right-6 h-20 w-20 rounded-full bg-rose-400/22 blur-2xl"
+            style={{
+              background:
+                'radial-gradient(120px circle at 95% 5%, rgba(244,63,94,0.15), transparent 70%)',
+            }}
+            className="pointer-events-none absolute inset-0"
           />
           <div className="relative z-10">
             <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
@@ -773,33 +882,130 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
             </p>
           </div>
         </button>
+
+        {/* 5th card: Spring Panel Navigation for 5 Color Themes */}
+        <ThemePalettePicker
+          value={state.palette}
+          onChange={(palette) => onUpdate((prev) => ({ ...prev, palette }))}
+        />
       </section>
 
-      {/* Affirmations & Manifest Glass Canvas (5 Vietnamese handwriting fonts) */}
+      {/* Affirmations & Manifest Glass Canvas (5 Vietnamese handwriting fonts — zero blur blobs) */}
       <section className="vision-reveal">
+        <div
+          style={{
+            background:
+              'linear-gradient(135deg, var(--accent-border) 0%, var(--mesh-2) 50%, var(--mesh-1) 100%)',
+          }}
+          className="relative overflow-hidden rounded-3xl p-[1px]"
+        >
+          <div
+            aria-hidden="true"
+            style={{
+              background:
+                'radial-gradient(380px circle at 10% 95%, var(--mesh-1), transparent 70%), radial-gradient(400px circle at 92% 8%, var(--mesh-2), transparent 70%)',
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
 
-        {/* Unified Glassmorphism Canvas (No title — free-form tilted handwritten Vietnamese affirmations) */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-400/25 via-sky-300/18 to-amber-300/25 p-[1px] dark:from-[#E05A6D]/30 dark:via-[#8A6D9B]/22 dark:to-[#4A5E82]/25">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-16 -left-12 h-56 w-56 rounded-full bg-teal-400/25 blur-3xl dark:bg-[#E05A6D]/20"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-10 h-60 w-60 rounded-full bg-amber-300/28 blur-3xl dark:bg-[#8A6D9B]/22"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-300/15 blur-3xl"
-          />
+          <div className="liquid-glass relative z-10 min-h-[260px] overflow-hidden rounded-[calc(1.5rem-1px)] px-5 pt-5 pb-7 hover:transform-none sm:min-h-[320px] sm:px-9 sm:pt-6 sm:pb-9">
+            {/* Etched-glass crystal engraving layer (double-stroke deboss: light specular + subtle dark groove, zero GPU blur) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1000 460"
+              preserveAspectRatio="xMidYMid slice"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              {/* Subtle etched groove shadow layer (offset -0.8px) */}
+              <g
+                transform="translate(-0.8 -0.8)"
+                fill="none"
+                stroke="currentColor"
+                className="text-slate-900/[0.08] dark:text-black/40"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {/* Etched fine corner frames */}
+                <path d="M 26 66 L 26 26 L 66 26 M 934 26 L 974 26 L 974 66 M 26 394 L 26 434 L 66 434 M 934 434 L 974 434 L 974 394" strokeWidth="1.2" />
+                {/* Center celestial compass rings */}
+                <circle cx="500" cy="235" r="142" strokeWidth="1" strokeDasharray="3 7" />
+                <circle cx="500" cy="235" r="102" strokeWidth="0.9" />
+                <ellipse cx="500" cy="235" rx="220" ry="72" transform="rotate(-14 500 235)" strokeWidth="0.9" />
+                {/* Four-point engraved crystal stars */}
+                <path d="M 500 72 L 503.5 88 L 519 91.5 L 503.5 95 L 500 111 L 496.5 95 L 481 91.5 L 496.5 88 Z" strokeWidth="1.1" />
+                <path d="M 852 128 L 854.5 138 L 864.5 140.5 L 854.5 143 L 852 153 L 849.5 143 L 839.5 140.5 L 849.5 138 Z" strokeWidth="1" />
+                <path d="M 152 318 L 154 326 L 162 328 L 154 330 L 152 338 L 150 330 L 142 328 L 150 326 Z" strokeWidth="1" />
+                <path d="M 730 356 L 732 363 L 739 365 L 732 367 L 730 374 L 728 367 L 721 365 L 728 363 Z" strokeWidth="0.9" />
+                {/* Delicate botanical leaf sprig bottom-left */}
+                <path d="M 38 422 C 74 386, 118 364, 178 352" strokeWidth="1.2" />
+                <path d="M 74 392 C 66 372, 76 356, 94 352 C 92 370, 84 384, 74 392 Z" strokeWidth="1" />
+                <path d="M 110 374 C 108 354, 122 342, 138 342 C 132 358, 122 368, 110 374 Z" strokeWidth="1" />
+                <path d="M 102 378 C 118 386, 134 386, 146 374 C 130 370, 116 372, 102 378 Z" strokeWidth="1" />
+                {/* Delicate botanical leaf sprig top-right */}
+                <path d="M 962 42 C 924 76, 882 96, 824 108" strokeWidth="1.2" />
+                <path d="M 926 70 C 934 90, 922 106, 904 108 C 908 90, 916 78, 926 70 Z" strokeWidth="1" />
+                <path d="M 888 88 C 890 106, 876 118, 860 118 C 866 102, 876 94, 888 88 Z" strokeWidth="1" />
+                <path d="M 896 84 C 880 76, 864 78, 852 88 C 868 92, 882 90, 896 84 Z" strokeWidth="1" />
+                {/* Etched watermark numerals */}
+                <text
+                  x="500"
+                  y="258"
+                  textAnchor="middle"
+                  fontSize="94"
+                  fontWeight="300"
+                  letterSpacing="14"
+                  strokeWidth="1"
+                  style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}
+                >
+                  2027
+                </text>
+              </g>
 
-          <div className="liquid-glass relative z-10 min-h-[260px] overflow-hidden rounded-[calc(1.5rem-1px)] px-5 pt-5 pb-7 hover:transform-none sm:min-h-[300px] sm:px-9 sm:pt-6 sm:pb-9">
+              {/* Specular white glass-etched highlight layer (offset +0.8px) */}
+              <g
+                transform="translate(0.8 0.8)"
+                fill="none"
+                stroke="white"
+                className="opacity-85 dark:opacity-[0.16]"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M 26 66 L 26 26 L 66 26 M 934 26 L 974 26 L 974 66 M 26 394 L 26 434 L 66 434 M 934 434 L 974 434 L 974 394" strokeWidth="1.2" />
+                <circle cx="500" cy="235" r="142" strokeWidth="1" strokeDasharray="3 7" />
+                <circle cx="500" cy="235" r="102" strokeWidth="0.9" />
+                <ellipse cx="500" cy="235" rx="220" ry="72" transform="rotate(-14 500 235)" strokeWidth="0.9" />
+                <path d="M 500 72 L 503.5 88 L 519 91.5 L 503.5 95 L 500 111 L 496.5 95 L 481 91.5 L 496.5 88 Z" strokeWidth="1.1" />
+                <path d="M 852 128 L 854.5 138 L 864.5 140.5 L 854.5 143 L 852 153 L 849.5 143 L 839.5 140.5 L 849.5 138 Z" strokeWidth="1" />
+                <path d="M 152 318 L 154 326 L 162 328 L 154 330 L 152 338 L 150 330 L 142 328 L 150 326 Z" strokeWidth="1" />
+                <path d="M 730 356 L 732 363 L 739 365 L 732 367 L 730 374 L 728 367 L 721 365 L 728 363 Z" strokeWidth="0.9" />
+                <path d="M 38 422 C 74 386, 118 364, 178 352" strokeWidth="1.2" />
+                <path d="M 74 392 C 66 372, 76 356, 94 352 C 92 370, 84 384, 74 392 Z" strokeWidth="1" />
+                <path d="M 110 374 C 108 354, 122 342, 138 342 C 132 358, 122 368, 110 374 Z" strokeWidth="1" />
+                <path d="M 102 378 C 118 386, 134 386, 146 374 C 130 370, 116 372, 102 378 Z" strokeWidth="1" />
+                <path d="M 962 42 C 924 76, 882 96, 824 108" strokeWidth="1.2" />
+                <path d="M 926 70 C 934 90, 922 106, 904 108 C 908 90, 916 78, 926 70 Z" strokeWidth="1" />
+                <path d="M 888 88 C 890 106, 876 118, 860 118 C 866 102, 876 94, 888 88 Z" strokeWidth="1" />
+                <path d="M 896 84 C 880 76, 864 78, 852 88 C 868 92, 882 90, 896 84 Z" strokeWidth="1" />
+                <text
+                  x="500"
+                  y="258"
+                  textAnchor="middle"
+                  fontSize="94"
+                  fontWeight="300"
+                  letterSpacing="14"
+                  strokeWidth="1"
+                  style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}
+                >
+                  2027
+                </text>
+              </g>
+            </svg>
             {/* Compact 5-handwriting-font picker + "+" button (no title bar) */}
             <div className="relative z-20 mb-4 flex items-center justify-between gap-2">
               <div
                 role="radiogroup"
                 aria-label="Chọn font chữ viết tay"
-                className="scroll-strip flex max-w-[calc(100%-44px)] items-center gap-1 overflow-x-auto rounded-full border border-black/8 bg-white/45 p-1 backdrop-blur-md dark:border-white/12 dark:bg-black/20"
+                className="scroll-strip flex max-w-[calc(100%-44px)] items-center gap-1 overflow-x-auto rounded-full border border-black/8 bg-white/55 p-1 dark:border-white/12 dark:bg-black/25"
               >
                 {HANDWRITING_FONT_IDS.map((fontId) => {
                   const f = HANDWRITING_FONTS[fontId];
@@ -810,13 +1016,25 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      onPointerEnter={() => ensureHandwritingFontLoaded(fontId)}
+                      onFocus={() => ensureHandwritingFontLoaded(fontId)}
                       onClick={() =>
                         onUpdate((prev) => ({ ...prev, affirmationFont: fontId }))
                       }
-                      style={{ fontFamily: f.family, fontSynthesisWeight: 'none' }}
+                      style={{
+                        fontFamily: f.family,
+                        fontSynthesisWeight: 'none',
+                        ...(selected
+                          ? {
+                              backgroundColor: 'var(--accent)',
+                              color: 'var(--accent-ink)',
+                              boxShadow: '0 4px 12px -4px var(--accent-shadow)',
+                            }
+                          : {}),
+                      }}
                       className={`touch-press shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs transition ${
                         selected
-                          ? 'bg-teal-700 text-white shadow-xs dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
+                          ? ''
                           : 'text-[var(--ink)]/75 hover:bg-white/70 hover:text-[var(--ink)] dark:hover:bg-white/10'
                       }`}
                     >
@@ -826,15 +1044,26 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setAddingAffirmation((v) => !v)}
-                title={addingAffirmation ? 'Đóng' : 'Thêm câu khẳng định'}
-                aria-label={addingAffirmation ? 'Đóng ô thêm câu' : 'Thêm câu khẳng định'}
-                className="touch-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/65 text-[var(--ink)] backdrop-blur-md hover:bg-white dark:border-white/15 dark:bg-white/10 dark:hover:bg-white/20"
-              >
-                {addingAffirmation ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setScatterSeed((s) => (s + 1) % SCATTER_PRESETS.length)}
+                  title="Xáo ngẫu nhiên vị trí các câu"
+                  aria-label="Xáo ngẫu nhiên vị trí các câu"
+                  className="touch-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/75 text-[var(--ink)] hover:bg-white dark:border-white/15 dark:bg-white/12 dark:hover:bg-white/20"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddingAffirmation((v) => !v)}
+                  title={addingAffirmation ? 'Đóng' : 'Thêm câu khẳng định'}
+                  aria-label={addingAffirmation ? 'Đóng ô thêm câu' : 'Thêm câu khẳng định'}
+                  className="touch-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/75 text-[var(--ink)] hover:bg-white dark:border-white/15 dark:bg-white/12 dark:hover:bg-white/20"
+                >
+                  {addingAffirmation ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             {addingAffirmation && (
@@ -853,7 +1082,7 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 />
                 <button
                   type="submit"
-                  className="touch-press cursor-pointer rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-600 dark:bg-[#E05A6D] dark:text-[#FFF5F6] dark:hover:bg-[#EA6D7E]"
+                  className="touch-press cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                 >
                   Thêm câu
                 </button>
@@ -868,16 +1097,10 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                 </p>
               </div>
             ) : (
-              <div className="relative z-10 grid grid-cols-1 gap-y-5 pt-1 md:grid-cols-12 md:gap-x-6 md:gap-y-6">
+              <div className="relative z-10 flex flex-wrap items-start justify-between gap-x-6 gap-y-5 px-2 pt-2 pb-4 sm:gap-x-8 sm:gap-y-6">
                 {state.affirmations.map((text, idx) => {
-                  const slotClasses = [
-                    'md:col-span-6 md:col-start-1 -rotate-[1.5deg] self-start',
-                    'md:col-span-6 md:col-start-7 rotate-[1.4deg] self-start md:mt-4',
-                    'md:col-span-5 md:col-start-2 rotate-[1.2deg] self-center',
-                    'md:col-span-6 md:col-start-7 -rotate-[1.4deg] self-center md:mt-2',
-                    'md:col-span-6 md:col-start-1 -rotate-[1.1deg] self-end',
-                    'md:col-span-5 md:col-start-8 rotate-[1.3deg] self-end md:mt-3',
-                  ][idx % 6];
+                  const slotClass =
+                    SCATTER_PRESETS[(idx + scatterSeed) % SCATTER_PRESETS.length];
 
                   const isEditing = editingAffIdx === idx;
                   const isAccent = idx === 1;
@@ -885,10 +1108,10 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                   return (
                     <div
                       key={idx}
-                      className={`group relative transition-transform duration-300 ease-out hover:rotate-0 ${slotClasses}`}
+                      className={`group relative w-full transition-transform duration-300 ease-out hover:rotate-0 md:w-auto ${slotClass}`}
                     >
                       {isEditing ? (
-                        <div className="rounded-2xl border border-teal-500/40 bg-white/85 p-3 shadow-sm backdrop-blur-md dark:border-[#E05A6D]/45 dark:bg-[#1E283B]/90">
+                        <div className="rounded-2xl border border-[var(--accent-border)] bg-white/85 p-3 shadow-sm backdrop-blur-md dark:bg-[#1E283B]/90">
                           <textarea
                             autoFocus
                             rows={2}
@@ -919,14 +1142,14 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                             <button
                               type="button"
                               onClick={() => updateAffirmation(idx, editingAffText)}
-                              className="cursor-pointer rounded-lg bg-teal-700 px-3 py-1 text-[11px] font-semibold text-white dark:bg-[#E05A6D] dark:text-[#FFF5F6]"
+                              className="cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                             >
                               Lưu
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="relative inline-flex max-w-full items-start gap-2 rounded-2xl px-3 py-2 transition-colors hover:bg-white/40 dark:hover:bg-white/8">
+                        <div className="relative inline-block max-w-full rounded-2xl px-3 py-2 pr-7 transition-colors hover:bg-white/40 dark:hover:bg-white/8">
                           <button
                             type="button"
                             onClick={() => {
@@ -940,18 +1163,22 @@ export function VisionView({ state, onUpdate, onNavigate }: VisionViewProps) {
                             }}
                             className={`cursor-pointer text-left ${
                               isAccent
-                                ? `${activeHandwriting.accentClass} text-teal-950 dark:text-[#FFD6DC]`
+                                ? `${activeHandwriting.accentClass} text-[var(--accent-text)]`
                                 : `${activeHandwriting.baseClass} text-[var(--ink)]/90`
                             }`}
                           >
-                            {text}
+                            {splitAffirmationLines(text).map((line, lIdx) => (
+                              <span key={lIdx} className="block text-balance">
+                                {line}
+                              </span>
+                            ))}
                           </button>
 
                           <button
                             type="button"
                             onClick={() => deleteAffirmation(idx)}
                             aria-label="Xóa câu"
-                            className="mt-1 shrink-0 cursor-pointer rounded-full p-1 text-[var(--muted)] opacity-55 transition hover:bg-rose-500/15 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100"
+                            className="absolute top-1.5 right-1.5 cursor-pointer rounded-full p-1 text-[var(--muted)] opacity-55 transition hover:bg-rose-500/15 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>

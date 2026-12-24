@@ -1,0 +1,20 @@
+{
+  "name": "Milestone — Plan for 2027",
+  "short_name": "Milestone",
+  "description": "Ứng dụng lập kế hoạch năm 2027: Vision Board, Mục tiêu quý, Kanban, Lịch kính 2027, Thói quen, Time Focus và Nhắc nhở mỗi ngày.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8F6F2",
+  "theme_color": "#A84B7A",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/milestone-logo.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

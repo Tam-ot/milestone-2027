@@ -20,11 +20,14 @@ import {
 } from '../types';
 import {
   MONTHS_VI,
+  VIETNAM_HOLIDAYS_2027,
   WEEKDAYS_VI,
   formatDateVi,
   getMonthGrid2027,
+  getVietnamHolidaysByDate,
 } from '../lib/date2027';
 import { uid } from '../lib/storage';
+import { CategoryIcon } from './CategoryBadge';
 
 gsap.registerPlugin(useGSAP);
 
@@ -108,9 +111,36 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
     return map;
   }, [state.events, state.tasks, state.goals]);
 
+  const monthCounts = useMemo(() => {
+    const counts = new Array<number>(12).fill(0);
+    const bump = (date?: string) => {
+      if (!date || !date.startsWith('2027-')) return;
+      const m = Number(date.slice(5, 7)) - 1;
+      if (m >= 0 && m < 12) counts[m]++;
+    };
+    for (const ev of state.events) bump(ev.date);
+    for (const t of state.tasks) bump(t.dueDate);
+    for (const g of state.goals) bump(g.targetDate);
+    return counts;
+  }, [state.events, state.tasks, state.goals]);
+
+  const dayHolidays = getVietnamHolidaysByDate(selectedDate);
   const dayEvents = state.events.filter((e) => e.date === selectedDate);
   const dayTasks = state.tasks.filter((t) => t.dueDate === selectedDate);
   const dayGoals = state.goals.filter((g) => g.targetDate === selectedDate);
+
+  const monthHolidays = useMemo(() => {
+    const prefix = `2027-${String(month + 1).padStart(2, '0')}-`;
+    return VIETNAM_HOLIDAYS_2027.filter((h) => h.date.startsWith(prefix));
+  }, [month]);
+
+  const monthsWithPublicHoliday = useMemo(() => {
+    const set = new Set<number>();
+    for (const h of VIETNAM_HOLIDAYS_2027) {
+      if (h.kind === 'public') set.add(Number(h.date.slice(5, 7)) - 1);
+    }
+    return set;
+  }, []);
 
   useGSAP(
     () => {
@@ -157,29 +187,6 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
 
   return (
     <div ref={scopeRef} className="space-y-5 pb-8">
-      {/* Subtle inline SVG liquid-glass refraction filter for Chromium Clear (iOS) mode */}
-      <svg aria-hidden="true" className="pointer-events-none fixed h-0 w-0">
-        <defs>
-          <filter id="cal-ios-refract" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.012 0.018"
-              numOctaves="2"
-              seed="7"
-              result="noise"
-            />
-            <feGaussianBlur in="noise" stdDeviation="3" result="softNoise" />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="softNoise"
-              scale="10"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-
       {/* Header + Glass Style Switcher + Month Nav */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -207,7 +214,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                   onClick={() => onUpdate((prev) => ({ ...prev, calendarGlass: m.id }))}
                   className={`touch-press cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'bg-teal-700 text-white shadow-xs dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs'
                       : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -244,16 +251,18 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
         </div>
       </div>
 
-      {/* Scenic Glass Stage with 4 seasonal backdrops cross-fading by quarter */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-white/20 bg-[#121A26] p-4 text-white shadow-2xl sm:p-6">
+      {/* Scenic Glass Stage with 4 seasonal backdrops (isolated paint layer for 60fps scroll) */}
+      <div className="relative overflow-hidden rounded-[2rem] border border-white/20 bg-[#121A26] p-4 text-white shadow-xl [contain:layout_paint] sm:p-6">
         {SEASONAL_BACKDROPS.map((bg, idx) => (
           <img
             key={bg.src}
             src={bg.src}
             alt=""
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover object-center transition-opacity duration-700 ease-out ${
-              idx === activeSeason ? 'opacity-100' : 'opacity-0'
+            decoding="async"
+            loading={idx === activeSeason ? 'eager' : 'lazy'}
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-400 ease-out ${
+              idx === activeSeason ? 'visible opacity-100' : 'invisible opacity-0'
             }`}
           />
         ))}
@@ -271,30 +280,41 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
           <div className="scroll-strip -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
             {MONTHS_VI.map((label, idx) => {
               const active = idx === month;
-              const mPrefix = `2027-${String(idx + 1).padStart(2, '0')}`;
-              const count =
-                state.events.filter((e) => e.date.startsWith(mPrefix)).length +
-                state.tasks.filter((t) => t.dueDate?.startsWith(mPrefix)).length +
-                state.goals.filter((g) => g.targetDate.startsWith(mPrefix)).length;
+              const count = monthCounts[idx];
+              const hasPublicHoliday = monthsWithPublicHoliday.has(idx);
 
               return (
                 <button
                   key={label}
                   type="button"
                   onClick={() => changeMonth(idx)}
-                  className={`touch-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`touch-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border border-white/70 bg-white/90 text-slate-950 shadow-md dark:border-[#E05A6D] dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
-                      : 'crystal-glass-handle text-white/90 hover:text-white'
+                      ? 'border border-white/45 bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_18px_-6px_var(--accent-shadow)]'
+                      : 'cal-pill-glass text-white/90 hover:text-white'
                   }`}
                 >
-                  <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">Thg {idx + 1}</span>
+                  {hasPublicHoliday && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-red-400 shadow-[0_0_6px_rgba(248,113,113,0.9)]"
+                    />
+                  )}
+                  <span className={active ? '' : 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'}>
+                    Thg {idx + 1}
+                  </span>
                   {count > 0 && (
                     <span
-                      className={`font-mono-num rounded-full px-1.5 text-[10px] ${
+                      style={
                         active
-                          ? 'bg-teal-600 text-white dark:bg-white/25 dark:text-white'
-                          : 'bg-black/35 text-white'
+                          ? {
+                              backgroundColor:
+                                'color-mix(in srgb, var(--accent-ink) 18%, transparent)',
+                            }
+                          : undefined
+                      }
+                      className={`font-mono-num rounded-full px-1.5 text-[10px] ${
+                        active ? 'text-[var(--accent-ink)]' : 'bg-black/35 text-white'
                       }`}
                     >
                       {count}
@@ -330,11 +350,26 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
               <div className="grid grid-cols-7 gap-1.5">
                 {grid.map((cell) => {
                   const info = itemsByDate.get(cell.dateStr);
+                  const holidays = getVietnamHolidaysByDate(cell.dateStr);
+                  const primaryHoliday = holidays[0];
+                  const isPublicHoliday = holidays.some((h) => h.kind === 'public');
+                  const isSpecialHoliday = holidays.length > 0;
                   const isSelected = cell.dateStr === selectedDate;
+
+                  const cellDots = [
+                    ...(isSpecialHoliday ? ['bg-red-500 ring-1 ring-red-200/80'] : []),
+                    ...(info?.dots ?? []),
+                  ];
+
                   return (
                     <button
                       key={cell.dateStr}
                       type="button"
+                      title={
+                        holidays.length > 0
+                          ? holidays.map((h) => h.name).join(' · ')
+                          : undefined
+                      }
                       onClick={() => {
                         setSelectedDate(cell.dateStr);
                         if (!cell.inMonth && cell.dateStr.startsWith('2027-')) {
@@ -342,26 +377,40 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                           if (nextM >= 0 && nextM <= 11) setMonth(nextM);
                         }
                       }}
-                      className={`touch-press flex min-h-[54px] cursor-pointer flex-col items-center justify-between rounded-2xl border p-1.5 text-center transition sm:min-h-[68px] sm:p-2 ${
+                      className={`touch-press flex min-h-[56px] cursor-pointer flex-col items-center justify-between rounded-2xl border p-1.5 text-center transition sm:min-h-[72px] sm:p-2 ${
                         isSelected
-                          ? 'border-white/85 bg-white/25 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_rgba(0,0,0,0.45)] ring-2 ring-teal-300/60 dark:ring-[#E05A6D]/75'
-                          : 'border-white/10 bg-black/22 hover:border-white/35 hover:bg-white/14'
+                          ? isSpecialHoliday
+                            ? 'border-red-400 bg-red-500/32 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_rgba(239,68,68,0.65)] ring-2 ring-red-400/90'
+                            : 'border-[var(--accent)] bg-white/25 shadow-[inset_0_1px_2px_rgba(255,255,255,0.75),0_8px_20px_-8px_var(--accent-shadow)] ring-2 ring-[var(--accent)]/80'
+                          : isPublicHoliday
+                            ? 'border-red-400/70 bg-red-500/24 hover:border-red-300 hover:bg-red-500/32'
+                            : isSpecialHoliday
+                              ? 'border-red-400/45 bg-red-500/14 hover:border-red-300/80 hover:bg-red-500/22'
+                              : 'border-white/10 bg-black/22 hover:border-white/35 hover:bg-white/14'
                       } ${!cell.inMonth ? 'opacity-35' : ''}`}
                     >
                       <span
                         className={`font-mono-num text-xs font-bold drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] sm:text-sm ${
-                          isSelected
-                            ? 'text-white'
-                            : cell.isWeekend
-                              ? 'text-rose-200'
-                              : 'text-white/95'
+                          isSpecialHoliday
+                            ? 'text-red-200'
+                            : isSelected
+                              ? 'text-white'
+                              : cell.isWeekend
+                                ? 'text-rose-200'
+                                : 'text-white/95'
                         }`}
                       >
                         {cell.day}
                       </span>
 
+                      {primaryHoliday && (
+                        <span className="hidden max-w-full truncate rounded-full bg-red-600/85 px-1.5 py-[1px] text-[9px] leading-tight font-bold text-white shadow-xs sm:inline-block">
+                          {primaryHoliday.shortName}
+                        </span>
+                      )}
+
                       <div className="flex flex-wrap justify-center gap-1">
-                        {(info?.dots ?? []).slice(0, 4).map((dotClass, idx) => (
+                        {cellDots.slice(0, 4).map((dotClass, idx) => (
                           <span
                             key={idx}
                             className={`h-1.5 w-1.5 rounded-full shadow-[0_0_6px_rgba(0,0,0,0.6)] ${dotClass}`}
@@ -372,6 +421,40 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                   );
                 })}
               </div>
+
+              {/* Vietnam Holidays & Special Events Quick Strip for current month */}
+              {monthHolidays.length > 0 && (
+                <div className="mt-4 border-t border-white/15 pt-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-red-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
+                    <span className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]" />
+                    Ngày lễ & sự kiện đặc biệt Việt Nam · {MONTHS_VI[month]}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {monthHolidays.map((h) => {
+                      const active = selectedDate === h.date;
+                      return (
+                        <button
+                          key={`${h.date}-${h.name}`}
+                          type="button"
+                          onClick={() => setSelectedDate(h.date)}
+                          className={`touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            active
+                              ? 'border-red-300 bg-red-600 text-white shadow-sm'
+                              : h.kind === 'public'
+                                ? 'border-red-400/70 bg-red-500/28 text-red-50 hover:bg-red-500/40'
+                                : 'border-red-400/45 bg-red-500/18 text-red-100 hover:bg-red-500/30'
+                          }`}
+                        >
+                          <span className="font-mono-num text-[10px] font-bold text-red-200">
+                            {h.date.slice(8, 10)}/{h.date.slice(5, 7)}
+                          </span>
+                          <span>{h.shortName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Glass Selected Day Details */}
@@ -383,8 +466,8 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
 
               <div className="flex items-center justify-between border-b border-white/20 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/30 bg-white/15">
-                    <CalendarIcon className="h-4 w-4 text-white" />
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/35 bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_16px_-6px_var(--accent-shadow)]">
+                    <CalendarIcon className="h-4 w-4" />
                   </span>
                   <div className="drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
                     <p className="text-[11px] font-medium text-white/75">Ngày đã chọn</p>
@@ -393,14 +476,17 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                     </h2>
                   </div>
                 </div>
-                <span className="rounded-full border border-white/25 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/90">
-                  {dayEvents.length + dayTasks.length + dayGoals.length} mục
+                <span className="rounded-full border border-[var(--accent)]/60 bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-white/95">
+                  {dayHolidays.length + dayEvents.length + dayTasks.length + dayGoals.length} mục
                 </span>
               </div>
 
               <div className="mt-4 flex-1 space-y-2.5">
-                {dayEvents.length === 0 && dayTasks.length === 0 && dayGoals.length === 0 ? (
-                  <div className="rounded-2xl border border-white/15 bg-black/28 p-6 text-center backdrop-blur-sm">
+                {dayHolidays.length === 0 &&
+                dayEvents.length === 0 &&
+                dayTasks.length === 0 &&
+                dayGoals.length === 0 ? (
+                  <div className="rounded-2xl border border-white/15 bg-black/32 p-6 text-center">
                     <Sparkles className="mx-auto h-6 w-6 text-amber-200/85" />
                     <p className="mt-2 text-xs font-semibold text-white">Ngày này đang trống</p>
                     <p className="mt-0.5 text-[11px] text-white/70">
@@ -409,16 +495,35 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                   </div>
                 ) : (
                   <>
+                    {dayHolidays.map((h) => (
+                      <div
+                        key={`${h.date}-${h.name}`}
+                        className="rounded-2xl border border-red-400/65 bg-red-600/28 p-3 shadow-[0_8px_22px_-12px_rgba(239,68,68,0.65)]"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                            {h.kind === 'public' ? 'Ngày lễ Việt Nam' : 'Sự kiện đặc biệt VN'}
+                          </span>
+                          {h.lunarLabel && (
+                            <span className="font-mono-num rounded-full border border-red-300/45 bg-black/30 px-2 py-0.5 text-[10px] font-semibold text-red-100">
+                              {h.lunarLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-sm font-bold text-red-50">{h.name}</p>
+                      </div>
+                    ))}
+
                     {dayEvents.map((ev) => {
                       const cat = CATEGORY_META[ev.category];
                       return (
                         <div
                           key={ev.id}
-                          className="flex items-start justify-between gap-2 rounded-2xl border border-white/20 bg-black/32 p-3 backdrop-blur-sm"
+                          className="flex items-start justify-between gap-2 rounded-2xl border border-white/20 bg-black/36 p-3"
                         >
                           <div className="space-y-1">
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-2 py-0.5 text-[10px] font-semibold text-white/90">
-                              <span className={`h-1.5 w-1.5 rounded-full ${cat.dot}`} />
+                              <CategoryIcon category={ev.category} className="h-3 w-3" />
                               Sự kiện · {cat.label}
                             </span>
                             <p className="text-sm font-semibold text-white">{ev.title}</p>
@@ -439,7 +544,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                     {dayGoals.map((g) => (
                       <div
                         key={g.id}
-                        className="rounded-2xl border border-amber-300/35 bg-black/32 p-3 backdrop-blur-sm"
+                        className="rounded-2xl border border-amber-300/35 bg-black/36 p-3"
                       >
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
                           <Target className="h-3.5 w-3.5" />
@@ -452,7 +557,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                     {dayTasks.map((t) => (
                       <div
                         key={t.id}
-                        className="rounded-2xl border border-sky-300/35 bg-black/32 p-3 backdrop-blur-sm"
+                        className="rounded-2xl border border-sky-300/35 bg-black/36 p-3"
                       >
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-200">
                           <CheckSquare className="h-3.5 w-3.5" />
@@ -478,14 +583,14 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="Tên sự kiện / cột mốc..."
-                  className="w-full rounded-xl border border-white/25 bg-black/32 px-3 py-2 text-xs text-white placeholder:text-white/60 backdrop-blur-sm focus:border-white/60 focus:outline-none"
+                  className="w-full rounded-xl border border-white/25 bg-black/36 px-3 py-2 text-xs text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none"
                 />
                 <div className="flex gap-2">
                   <input
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
                     placeholder="Ghi chú ngắn..."
-                    className="flex-1 rounded-xl border border-white/25 bg-black/32 px-3 py-2 text-xs text-white placeholder:text-white/60 backdrop-blur-sm focus:border-white/60 focus:outline-none"
+                    className="flex-1 rounded-xl border border-white/25 bg-black/36 px-3 py-2 text-xs text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none"
                   />
                   <select
                     value={newCategory}
@@ -502,7 +607,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                 </div>
                 <button
                   type="submit"
-                  className="touch-press inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md hover:bg-teal-500 dark:bg-[#E05A6D] dark:text-[#FFF5F6] dark:hover:bg-[#EA6D7E]"
+                  className="touch-press inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-[0_8px_20px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)]"
                 >
                   <Plus className="h-4 w-4" />
                   Lưu vào lịch 2027

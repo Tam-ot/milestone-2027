@@ -4,7 +4,6 @@ import { useGSAP } from '@gsap/react';
 import { Calendar, Check, Plus, Target, Trash2, X } from 'lucide-react';
 import {
   CATEGORY_META,
-  QUARTER_META,
   type Category,
   type Goal,
   type PlannerState,
@@ -12,6 +11,8 @@ import {
 } from '../types';
 import { formatDateVi } from '../lib/date2027';
 import { getGoalProgress, uid } from '../lib/storage';
+import { CategoryIconOrb } from './CategoryBadge';
+import { CategoryDropdown } from './CategoryDropdown';
 
 gsap.registerPlugin(useGSAP);
 
@@ -151,16 +152,24 @@ export function GoalsView({
         </div>
         <button
           type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-600 dark:bg-[#E05A6D] dark:text-[#FFF5F6] dark:hover:bg-[#EA6D7E]"
+          onClick={() => {
+            setShowAdd((v) => {
+              const next = !v;
+              if (next && initialQuarter !== 'ALL') {
+                setDraft((d) => ({ ...d, quarter: initialQuarter }));
+              }
+              return next;
+            });
+          }}
+          className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-[0_6px_18px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)]"
         >
           {showAdd ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {showAdd ? 'Đóng' : 'Mục tiêu mới'}
         </button>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      {/* Filters: compact Q1-Q4 pills + Lucian #413 Spring Category Navigation */}
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5">
         <div className="scroll-strip flex gap-1.5 overflow-x-auto pb-1">
           {QUARTERS.map((q) => {
             const active = initialQuarter === q;
@@ -171,44 +180,17 @@ export function GoalsView({
                 onClick={() => onQuarterChange(q)}
                 className={`touch-press shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                   active
-                    ? 'bg-[var(--ink)] text-[var(--canvas)]'
-                    : 'bg-[var(--surface)] text-[var(--muted)] border border-[var(--border-hairline)] hover:text-[var(--ink)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_16px_-8px_var(--accent-shadow)]'
+                    : 'border border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                {q === 'ALL' ? 'Cả năm 2027' : `${q} · ${QUARTER_META[q].range}`}
+                {q === 'ALL' ? 'Cả năm 2027' : q}
               </button>
             );
           })}
         </div>
 
-        <div className="scroll-strip flex gap-1.5 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('ALL')}
-            className={`touch-press shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium ${
-              categoryFilter === 'ALL'
-                ? 'bg-teal-700 text-white dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
-                : 'bg-[var(--surface-subtle)] text-[var(--muted)]'
-            }`}
-          >
-            Mọi lĩnh vực
-          </button>
-          {(Object.keys(CATEGORY_META) as Category[]).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`touch-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium ${
-                categoryFilter === cat
-                  ? 'bg-teal-700 text-white dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
-                  : 'bg-[var(--surface-subtle)] text-[var(--muted)]'
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${CATEGORY_META[cat].dot}`} />
-              {CATEGORY_META[cat].label}
-            </button>
-          ))}
-        </div>
+        <CategoryDropdown value={categoryFilter} onChange={setCategoryFilter} />
       </div>
 
       {/* Add Goal Drawer */}
@@ -219,13 +201,13 @@ export function GoalsView({
             value={draft.title}
             onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
             placeholder="Tên mục tiêu năm 2027..."
-            className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm font-medium focus:border-teal-600 focus:outline-none"
+            className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm font-medium focus:border-[var(--accent)] focus:outline-none"
           />
           <input
             value={draft.firstKr}
             onChange={(e) => setDraft((d) => ({ ...d, firstKr: e.target.value }))}
             placeholder="Kết quả then chốt đầu tiên (tùy chọn)..."
-            className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3.5 py-2 text-sm focus:border-[var(--accent)] focus:outline-none"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
@@ -262,7 +244,7 @@ export function GoalsView({
             </div>
             <button
               type="submit"
-              className="touch-press cursor-pointer rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-600 dark:bg-[#E05A6D] dark:text-[#FFF5F6] dark:hover:bg-[#EA6D7E]"
+              className="touch-press cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] shadow-[0_6px_16px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)]"
             >
               Tạo mục tiêu
             </button>
@@ -284,23 +266,19 @@ export function GoalsView({
           {filtered.map((goal) => {
             const pct = getGoalProgress(goal);
             const cat = CATEGORY_META[goal.category];
-            const qMeta = QUARTER_META[goal.quarter];
             return (
               <article key={goal.id} className="goal-card bento-card flex flex-col rounded-2xl p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${qMeta.accent}`}>
-                      {goal.quarter}
-                    </span>
+                    <CategoryIconOrb category={goal.category} />
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cat.badge}`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${cat.dot}`} />
                       {cat.label}
                     </span>
                     <span className="font-mono-num inline-flex items-center gap-1 text-[11px] text-[var(--muted)]">
                       <Calendar className="h-3 w-3" />
-                      {formatDateVi(goal.targetDate)}
+                      {goal.quarter} · {formatDateVi(goal.targetDate)}
                     </span>
                   </div>
                   <button
@@ -321,14 +299,17 @@ export function GoalsView({
                     <span className="text-[var(--muted)]">
                       Hoàn thành {goal.keyResults.filter((k) => k.done).length}/{goal.keyResults.length} mốc
                     </span>
-                    <span className="font-mono-num font-bold text-teal-700 dark:text-[#F3A6B1]">
+                    <span className="font-mono-num font-bold text-[var(--accent-text)]">
                       {pct}%
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 transition-[width] duration-500 ease-out dark:from-[#E05A6D] dark:to-[#B96B8C]"
-                      style={{ width: `${pct}%` }}
+                      className="h-full rounded-full transition-[width] duration-500 ease-out"
+                      style={{
+                        width: `${pct}%`,
+                        background: 'linear-gradient(90deg, var(--accent), var(--accent-hover))',
+                      }}
                     />
                   </div>
                 </div>
@@ -346,8 +327,8 @@ export function GoalsView({
                         aria-label={kr.done ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu hoàn thành'}
                         className={`mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition ${
                           kr.done
-                            ? 'border-teal-600 bg-teal-600 text-white dark:border-[#E05A6D] dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
-                            : 'border-stone-400/60 bg-[var(--surface)] hover:border-teal-600 dark:hover:border-[#E05A6D]'
+                            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                            : 'border-stone-400/60 bg-[var(--surface)] hover:border-[var(--accent)]'
                         }`}
                       >
                         {kr.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -383,12 +364,12 @@ export function GoalsView({
                       }
                     }}
                     placeholder="+ Thêm kết quả then chốt..."
-                    className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-xs focus:border-teal-600 focus:outline-none"
+                    className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-xs focus:border-[var(--accent)] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => addKr(goal.id)}
-                    className="touch-press cursor-pointer rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold hover:bg-teal-600 hover:text-white"
+                    className="touch-press cursor-pointer rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent)] hover:text-[var(--accent-ink)]"
                   >
                     Thêm
                   </button>

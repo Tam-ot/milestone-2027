@@ -2,5 +2,6 @@ node_modules
 dist
 repos
 .vite
+.vercel
 *.local
 tsconfig.tsbuildinfo

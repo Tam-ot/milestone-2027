@@ -25,6 +25,7 @@ import {
 } from '../types';
 import { formatDateVi } from '../lib/date2027';
 import { uid } from '../lib/storage';
+import { CategoryIconOrb } from './CategoryBadge';
 
 gsap.registerPlugin(useGSAP);
 
@@ -147,14 +148,14 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm thẻ công việc..."
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] py-2 pr-3 pl-9 text-xs focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] py-2 pr-3 pl-9 text-xs focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
           <select
             value={quarterFilter}
             onChange={(e) => setQuarterFilter(e.target.value as Quarter | 'ALL')}
             aria-label="Lọc theo quý"
-            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold"
+            className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold focus:border-[var(--accent)] focus:outline-none"
           >
             <option value="ALL">Cả 4 quý</option>
             <option value="Q1">Q1/2027</option>
@@ -187,7 +188,7 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
               }}
               className={`kanban-col flex w-[84vw] shrink-0 snap-center flex-col rounded-2xl border p-3.5 transition-colors sm:w-[320px] xl:w-auto ${
                 isOver
-                  ? 'border-teal-500 bg-teal-500/8 dark:border-[#E05A6D] dark:bg-[#E05A6D]/12'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                   : 'border-[var(--border-hairline)] bg-[var(--surface-subtle)]/75'
               }`}
             >
@@ -234,12 +235,12 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
                         draggedId === task.id ? 'opacity-50' : ''
                       }`}
                     >
-                      {/* Planka-inspired top accent bar */}
+                      {/* Category icon orb + metadata */}
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <span className={`h-1.5 w-7 rounded-full ${cat.dot}`} title={cat.label} />
-                          <span className="font-mono-num rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
-                            {task.quarter}
+                          <CategoryIconOrb category={task.category} />
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cat.badge}`}>
+                            {cat.label}
                           </span>
                           <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${pri.badge}`}>
                             {pri.label}
@@ -252,7 +253,7 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
                         onClick={() => setActiveTaskId(task.id)}
                         className="w-full cursor-pointer text-left"
                       >
-                        <h3 className="text-sm leading-snug font-semibold text-[var(--ink)] group-hover:text-teal-700 dark:group-hover:text-[#F3A6B1]">
+                        <h3 className="text-sm leading-snug font-semibold text-[var(--ink)] group-hover:text-[var(--accent-text)]">
                           {task.title}
                         </h3>
                         {task.description && (
@@ -301,7 +302,7 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
                               type="button"
                               onClick={() => stepTask(task, 1)}
                               aria-label="Chuyển sang cột tiếp theo"
-                              className="touch-press cursor-pointer rounded-lg p-1.5 text-[var(--muted)] hover:bg-teal-500/15 hover:text-teal-700 dark:hover:bg-[#E05A6D]/18 dark:hover:text-[#F3A6B1]"
+                              className="touch-press cursor-pointer rounded-lg p-1.5 text-[var(--muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
                             >
                               <ArrowRight className="h-3.5 w-3.5" />
                             </button>
@@ -333,7 +334,7 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
                       <button
                         type="button"
                         onClick={() => addQuickTask(col.status)}
-                        className="touch-press cursor-pointer rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white dark:bg-[#E05A6D] dark:text-[#FFF5F6]"
+                        className="touch-press cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                       >
                         Thêm thẻ
                       </button>
@@ -379,7 +380,7 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <span className="text-xs font-semibold tracking-wider text-teal-700 uppercase dark:text-[#F3A6B1]">
+              <span className="text-xs font-semibold tracking-wider text-[var(--accent-text)] uppercase">
                 Chi tiết công việc 2027
               </span>
               <button
@@ -403,7 +404,7 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
               value={activeTask.description}
               onChange={(e) => patchActiveTask({ description: e.target.value })}
               placeholder="Thêm mô tả, ghi chú thực hiện..."
-              className="mt-3 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed focus:border-teal-600 focus:outline-none sm:text-sm"
+              className="mt-3 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed focus:border-[var(--accent)] focus:outline-none sm:text-sm"
             />
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -497,10 +498,10 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
                         ),
                       })
                     }
-                    className={`flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
+                    className={`flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition ${
                       item.done
-                        ? 'border-teal-600 bg-teal-600 text-white dark:border-[#E05A6D] dark:bg-[#E05A6D] dark:text-[#FFF5F6]'
-                        : 'border-stone-400/60 bg-[var(--surface)]'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                        : 'border-stone-400/60 bg-[var(--surface)] hover:border-[var(--accent)]'
                     }`}
                   >
                     {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -533,12 +534,12 @@ export function KanbanView({ state, onUpdate }: KanbanViewProps) {
                     }
                   }}
                   placeholder="+ Thêm bước nhỏ..."
-                  className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-xs focus:border-teal-600 focus:outline-none"
+                  className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-xs focus:border-[var(--accent)] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={addChecklistItem}
-                  className="touch-press cursor-pointer rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white dark:bg-[#E05A6D] dark:text-[#FFF5F6]"
+                  className="touch-press cursor-pointer rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                 >
                   Thêm
                 </button>

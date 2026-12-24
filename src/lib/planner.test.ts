@@ -1,11 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import {
+  VIETNAM_HOLIDAYS_2027,
   computeStreak,
   getMonthGrid2027,
   getQuarterFromDate,
+  getVietnamHolidaysByDate,
   getYear2027Progress,
 } from './date2027';
-import { createSeedState, getGoalProgress, parseImportedState } from './storage';
+import {
+  GUEST_STORAGE_KEY,
+  STORAGE_KEY,
+  createFreshAccountState,
+  createSeedState,
+  deleteLocalAccountBucket,
+  getAccountStorageKey,
+  getGoalProgress,
+  loadGoogleAccountState,
+  parseImportedState,
+  savePlannerState,
+  splitAffirmationLines,
+} from './storage';
+import {
+  buildMonthly2027Series,
+  computeLongestStreak,
+  computeYearAnalytics,
+} from './analytics';
+import { DEFAULT_PALETTE } from './themes';
+import { isValidGoogleClientId } from './googleAuth';
+import { FOCUS_PRESET_MINUTES, FOCUS_TRACKS, formatTimerMmSs } from './focusAudio';
+import { getMascotWelcomeGreeting } from '../components/GoatMascot';
+import { buildDailyReminderSummary, isReminderDueToday } from './reminders';
+import { isValidSupabaseConfig } from './supabaseSync';
 
 describe('2027 calendar & progress logic', () => {
   it('places Jan 1, 2027 on Friday (column index 4 in Mon-Sun grid)', () => {
@@ -71,5 +96,291 @@ describe('2027 calendar & progress logic', () => {
     expect(withUnsafeImg?.visionBoardImage).toBeUndefined();
     expect(withUnsafeImg?.affirmations.length).toBeGreaterThan(0);
     expect(withUnsafeImg?.affirmationFont).toBe('charm');
+  });
+
+  it('computes year-end persistence analytics and 12-month 2027 combo series', () => {
+    const seed = createSeedState(new Date(2027, 0, 15));
+    const analytics = computeYearAnalytics(seed, new Date(2027, 0, 15));
+
+    expect(analytics.persistenceScore).toBeGreaterThanOrEqual(0);
+    expect(analytics.persistenceScore).toBeLessThanOrEqual(100);
+    expect(analytics.categoryBalance).toHaveLength(5);
+    expect(computeLongestStreak({ '2027-01-01': true, '2027-01-02': true, '2027-01-03': true, '2027-01-10': true })).toBe(3);
+
+    const allMonths = buildMonthly2027Series(seed, 'ALL');
+    expect(allMonths).toHaveLength(12);
+    expect(allMonths[0].label).toBe('T1');
+    expect(allMonths[11].label).toBe('T12');
+    expect(allMonths[0].totalActivity).toBeGreaterThan(0);
+
+    const careerOnly = buildMonthly2027Series(seed, 'career');
+    expect(careerOnly[0].byCategory.health).toBe(0);
+
+    // Deleting all goals, tasks, and habits must zero out chart bars & trend even if calendar events remain
+    const cleared = { ...seed, goals: [], tasks: [], habits: [] };
+    const clearedMonths = buildMonthly2027Series(cleared, 'ALL');
+    expect(clearedMonths.every((m) => m.totalActivity === 0 && m.trendPct === 0)).toBe(true);
+    expect(clearedMonths[0].eventsCount).toBeGreaterThan(0);
+
+    expect(
+      splitAffirmationLines(
+        'Kỷ luật bản thân ngay cả khi không ai nhìn thấy. Thành quả sẽ lên tiếng thay bạn.',
+      ),
+    ).toEqual([
+      'Kỷ luật bản thân ngay cả khi không ai nhìn thấy.',
+      'Thành quả sẽ lên tiếng thay bạn.',
+    ]);
+  });
+
+  it('preserves valid color palette and falls back to DEFAULT_PALETTE when invalid', () => {
+    const seed = createSeedState();
+    expect(seed.palette).toBe(DEFAULT_PALETTE);
+
+    const withValidPalette = parseImportedState(
+      JSON.stringify({ ...seed, palette: 'frost-iris' }),
+    );
+    expect(withValidPalette?.palette).toBe('frost-iris');
+
+    const withInvalidPalette = parseImportedState(
+      JSON.stringify({ ...seed, palette: 'neon-garbage' }),
+    );
+    expect(withInvalidPalette?.palette).toBe(DEFAULT_PALETTE);
+
+    const withMissingPalette = parseImportedState(
+      JSON.stringify({ ...seed, palette: undefined }),
+    );
+    expect(withMissingPalette?.palette).toBe(DEFAULT_PALETTE);
+  });
+
+  it('sanitizes user account fields and strips unsafe avatar URLs on import', () => {
+    const seed = createSeedState();
+    const valid = parseImportedState(
+      JSON.stringify({
+        ...seed,
+        account: {
+          name: '  Minh Tâm  ',
+          email: 'minhtam@2027.vn',
+          bio: 'Mục tiêu 2027',
+          avatar: 'data:image/jpeg;base64,xyz',
+          signedIn: false,
+        },
+      }),
+    );
+    expect(valid?.account.name).toBe('Minh Tâm');
+    expect(valid?.account.avatar).toBe('data:image/jpeg;base64,xyz');
+    expect(valid?.account.signedIn).toBe(false);
+
+    const unsafe = parseImportedState(
+      JSON.stringify({
+        ...seed,
+        account: {
+          name: '',
+          email: 'x@y.z',
+          bio: '',
+          avatar: 'javascript:alert(1)',
+          signedIn: true,
+        },
+      }),
+    );
+    expect(unsafe?.account.name).toBe(seed.account.name);
+    expect(unsafe?.account.avatar).toBeUndefined();
+
+    const googleAvatar = parseImportedState(
+      JSON.stringify({
+        ...seed,
+        account: {
+          name: 'Tam',
+          email: 'tam@gmail.com',
+          bio: '',
+          avatar: 'https://lh3.googleusercontent.com/a/test-photo=s96-c',
+          signedIn: true,
+          provider: 'google',
+          googleSub: '1088123456',
+        },
+      }),
+    );
+    expect(googleAvatar?.account.avatar).toBe(
+      'https://lh3.googleusercontent.com/a/test-photo=s96-c',
+    );
+    expect(googleAvatar?.account.provider).toBe('google');
+
+    expect(isValidGoogleClientId('123456-abc.apps.googleusercontent.com')).toBe(true);
+    expect(isValidGoogleClientId('not-a-client-id')).toBe(false);
+  });
+
+  it('isolates storage buckets per Google account and creates blank state for new users', () => {
+    const accA = {
+      name: 'Account A',
+      email: 'a@gmail.com',
+      bio: '',
+      signedIn: true,
+      provider: 'google' as const,
+      googleSub: 'sub-aaa',
+    };
+    const accB = {
+      name: 'Account B',
+      email: 'b@gmail.com',
+      bio: '',
+      signedIn: true,
+      provider: 'google' as const,
+      googleSub: 'sub-bbb',
+    };
+    const guest = { ...accA, signedIn: false };
+    const local = { name: 'Local', email: 'l@app', bio: '', signedIn: true, provider: 'local' as const };
+
+    expect(getAccountStorageKey(accA)).toBe(`${STORAGE_KEY}:google:sub-aaa`);
+    expect(getAccountStorageKey(accB)).toBe(`${STORAGE_KEY}:google:sub-bbb`);
+    expect(getAccountStorageKey(accA)).not.toBe(getAccountStorageKey(accB));
+    expect(getAccountStorageKey(guest)).toBe(GUEST_STORAGE_KEY);
+    expect(getAccountStorageKey(local)).toBe(STORAGE_KEY);
+
+    const freshB = createFreshAccountState(accB, 'dark', 'azure-dream');
+    expect(freshB.goals).toEqual([]);
+    expect(freshB.tasks).toEqual([]);
+    expect(freshB.events).toEqual([]);
+    expect(freshB.habits).toEqual([]);
+    expect(freshB.palette).toBe('azure-dream');
+    expect(freshB.northStar).toContain('Account B');
+
+    // End-to-end localStorage roundtrip: deleting everything in Acc B must NEVER affect Acc A
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const origWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: { localStorage: mockStorage },
+      configurable: true,
+    });
+    try {
+      const stateA = { ...createSeedState(), account: accA };
+      expect(savePlannerState(stateA)).toBe(true);
+
+      const stateBEmpty = { ...freshB, goals: [], tasks: [], habits: [], events: [] };
+      expect(savePlannerState(stateBEmpty)).toBe(true);
+
+      const reloadedA = loadGoogleAccountState('sub-aaa', 'a@gmail.com');
+      const reloadedB = loadGoogleAccountState('sub-bbb', 'b@gmail.com');
+      expect(reloadedA?.goals.length).toBe(stateA.goals.length);
+      expect(reloadedA?.tasks.length).toBe(stateA.tasks.length);
+      expect(reloadedB?.goals.length).toBe(0);
+
+      // Legacy migration: Acc C saved only under legacy STORAGE_KEY is auto-recovered
+      const accC = { ...accA, googleSub: 'sub-ccc', email: 'c@gmail.com' };
+      store.set(STORAGE_KEY, JSON.stringify({ ...createSeedState(), account: accC }));
+      const recoveredC = loadGoogleAccountState('sub-ccc', 'c@gmail.com');
+      expect(recoveredC?.goals.length).toBe(stateA.goals.length);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: origWindow,
+        configurable: true,
+      });
+    }
+  });
+
+  it('provides 5/15/30/45/60m focus presets, 10 focus tracks (5 MP3 + 5 frequency) and MM:SS formatter', () => {
+    expect([...FOCUS_PRESET_MINUTES]).toEqual([5, 15, 30, 45, 60]);
+    expect(FOCUS_TRACKS).toHaveLength(10);
+    const mp3Tracks = FOCUS_TRACKS.filter((t) => Boolean(t.audioSrc));
+    const synthTracks = FOCUS_TRACKS.filter((t) => !t.audioSrc);
+    expect(mp3Tracks).toHaveLength(5);
+    expect(synthTracks).toHaveLength(5);
+    expect(mp3Tracks.every((t) => t.audioSrc?.startsWith('/audio/') && t.audioSrc.endsWith('.mp3'))).toBe(true);
+    expect(new Set(FOCUS_TRACKS.map((t) => t.id)).size).toBe(10);
+    expect(formatTimerMmSs(60 * 60)).toBe('60:00');
+    expect(formatTimerMmSs(5 * 60 + 9)).toBe('05:09');
+    expect(formatTimerMmSs(-3)).toBe('00:00');
+  });
+
+  it('builds time-of-day personalized welcome greetings for the 2027 goat mascot', () => {
+    const morning = getMascotWelcomeGreeting('Tâm', true, new Date(2026, 11, 24, 8, 0));
+    expect(morning.text).toContain('Chào buổi sáng Tâm');
+    expect(morning.mood).toBe('wave');
+
+    const eveningGuest = getMascotWelcomeGreeting('Tâm', false, new Date(2026, 11, 24, 21, 0));
+    expect(eveningGuest.text).toContain('Chào buổi tối bạn');
+    expect(eveningGuest.mood).toBe('happy');
+  });
+
+  it('includes accurate 2027 Vietnam public & lunar holidays', () => {
+    expect(VIETNAM_HOLIDAYS_2027.length).toBeGreaterThanOrEqual(25);
+    expect(VIETNAM_HOLIDAYS_2027.every((h) => /^2027-\d{2}-\d{2}$/.test(h.date))).toBe(true);
+    expect(getVietnamHolidaysByDate('2027-02-06')[0]?.name).toContain('Mùng 1 Tết');
+    expect(getVietnamHolidaysByDate('2027-04-16')[0]?.name).toContain('Giỗ Tổ Hùng Vương');
+    expect(getVietnamHolidaysByDate('2027-09-02')[0]?.kind).toBe('public');
+    expect(getVietnamHolidaysByDate('2027-09-15')[0]?.name).toContain('Trung Thu');
+    expect(getVietnamHolidaysByDate('2027-11-24')[0]?.name).toBe('Ngày Văn hóa Việt Nam');
+  });
+
+  it('triggers daily reminders only when plans exist and scheduled time is reached once per day', () => {
+    const seed = createSeedState(new Date(2027, 0, 10));
+    const morningBefore = new Date(2027, 0, 10, 7, 45);
+    const morningAfter = new Date(2027, 0, 10, 8, 35);
+
+    expect(isReminderDueToday({ enabled: true, time: '08:30' }, morningBefore)).toBe(false);
+    expect(isReminderDueToday({ enabled: true, time: '08:30' }, morningAfter)).toBe(true);
+    expect(
+      isReminderDueToday(
+        { enabled: true, time: '08:30', lastNotifiedDate: '2027-01-10' },
+        morningAfter,
+      ),
+    ).toBe(false);
+    expect(isReminderDueToday({ enabled: false, time: '08:30' }, morningAfter)).toBe(false);
+
+    const summary = buildDailyReminderSummary(seed, morningAfter);
+    expect(summary.hasPlans).toBe(true);
+    expect(summary.pendingCount).toBeGreaterThan(0);
+    expect(summary.body).toContain('mục tiêu');
+
+    const empty = { ...seed, habits: [], goals: [], tasks: [], events: [] };
+    expect(buildDailyReminderSummary(empty, morningAfter).hasPlans).toBe(false);
+  });
+
+  it('validates Supabase cloud config and deletes local account bucket cleanly', () => {
+    expect(
+      isValidSupabaseConfig('https://abcdefghijkl.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test'),
+    ).toBe(true);
+    expect(isValidSupabaseConfig('http://evil.com', 'short')).toBe(false);
+
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    };
+    const origWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: { localStorage: mockStorage },
+      configurable: true,
+    });
+    try {
+      const acc = {
+        name: 'Delete Me',
+        email: 'del@gmail.com',
+        bio: '',
+        signedIn: true,
+        provider: 'google' as const,
+        googleSub: 'sub-del',
+      };
+      savePlannerState({ ...createSeedState(), account: acc });
+      expect(store.has(getAccountStorageKey(acc))).toBe(true);
+      deleteLocalAccountBucket(acc);
+      expect(store.has(getAccountStorageKey(acc))).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: origWindow,
+        configurable: true,
+      });
+    }
   });
 });

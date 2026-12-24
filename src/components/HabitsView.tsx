@@ -5,6 +5,7 @@ import { Check, Flame, Plus, Trash2 } from 'lucide-react';
 import { CATEGORY_META, type Category, type Habit, type PlannerState } from '../types';
 import { computeStreak, getRecentDates } from '../lib/date2027';
 import { uid } from '../lib/storage';
+import { CategoryIconOrb } from './CategoryBadge';
 
 gsap.registerPlugin(useGSAP);
 
@@ -93,7 +94,7 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
           </p>
         </div>
         <div className="bento-card flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-semibold">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 dark:bg-[#E05A6D]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" />
           <span>
             Hôm nay:{' '}
             <strong className="font-mono-num">
@@ -114,7 +115,7 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Thêm thói quen mới cho năm 2027 (VD: Uống đủ 2L nước, Học ngoại ngữ 20p)..."
-          className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+          className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm focus:border-[var(--accent)] focus:outline-none"
         />
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -143,7 +144,7 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
           </select>
           <button
             type="submit"
-            className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-600 dark:bg-[#E05A6D] dark:text-[#FFF5F6] dark:hover:bg-[#EA6D7E]"
+            className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-[0_6px_18px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-4 w-4" />
             Thêm
@@ -164,10 +165,10 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <CategoryIconOrb category={habit.category} />
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cat.badge}`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${cat.dot}`} />
                       {cat.label}
                     </span>
                     <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
@@ -180,7 +181,7 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
 
                 <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <p className="font-mono-num text-sm font-bold text-teal-700 dark:text-[#F3A6B1]">
+                    <p className="font-mono-num text-sm font-bold text-[var(--accent-text)]">
                       {weekDone}/{habit.targetPerWeek}
                     </p>
                     <p className="text-[10px] text-[var(--muted)]">7 ngày qua ({pct}%)</p>
@@ -212,10 +213,10 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
                       aria-pressed={done}
                       className={`touch-press flex min-w-[52px] flex-1 cursor-pointer flex-col items-center gap-1 rounded-xl border py-2.5 transition ${
                         done
-                          ? 'border-teal-600 bg-teal-600 text-white shadow-sm dark:border-[#E05A6D]/80 dark:bg-[#D95569] dark:text-[#FFF5F6] dark:shadow-[0_6px_16px_-6px_rgba(224,90,109,0.5)]'
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)] shadow-[0_6px_16px_-6px_var(--accent-shadow)]'
                           : isToday
-                            ? 'border-teal-600/50 bg-teal-500/8 hover:bg-teal-500/15 dark:border-[#E05A6D]/55 dark:bg-[#E05A6D]/12 dark:hover:bg-[#E05A6D]/20'
-                            : 'border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 hover:border-teal-500/40 dark:hover:border-[#E05A6D]/45'
+                            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] hover:border-[var(--accent)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 hover:border-[var(--accent-border)]'
                       }`}
                     >
                       <span
@@ -227,8 +228,16 @@ export function HabitsView({ state, onUpdate }: HabitsViewProps) {
                       </span>
                       <span className="font-mono-num text-xs font-bold">{String(d).padStart(2, '0')}</span>
                       <span
+                        style={
+                          done
+                            ? {
+                                backgroundColor:
+                                  'color-mix(in srgb, var(--accent-ink) 20%, transparent)',
+                              }
+                            : undefined
+                        }
                         className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                          done ? 'bg-white/25 dark:bg-black/15' : 'bg-[var(--surface)]'
+                          done ? '' : 'bg-[var(--surface)]'
                         }`}
                       >
                         {done && <Check className="h-3.5 w-3.5 stroke-[3]" />}

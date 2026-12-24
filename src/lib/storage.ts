@@ -1,13 +1,18 @@
 import {
   HANDWRITING_FONTS,
+  type ColorPaletteId,
   type Goal,
   type HandwritingFontId,
   type PlannerState,
   type Quarter,
+  type UserAccount,
 } from '../types';
 import { getRecentDates } from './date2027';
+import { DEFAULT_PALETTE, isColorPaletteId } from './themes';
 
 export const STORAGE_KEY = 'planner-2027-state-v1';
+export const ACTIVE_STORAGE_KEY = 'planner-2027-active-key-v1';
+export const GUEST_STORAGE_KEY = 'planner-2027-state-v1:guest';
 export const DEFAULT_VISION_BOARD_IMAGE = '/vision-board-2027.jpg';
 
 const LEGACY_DEFAULT_AFFIRMATIONS = [
@@ -35,7 +40,40 @@ function isLegacyDefaultAffirmations(items: string[]): boolean {
 
 export function isSafeImageSrc(value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0) return false;
-  return value.startsWith('data:image/') || value.startsWith('/');
+  if (value.startsWith('data:image/') || value.startsWith('/')) return true;
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'lh3.googleusercontent.com' ||
+        parsed.hostname.endsWith('.googleusercontent.com'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Splits multi-sentence affirmations onto clean lines after sentence punctuation
+ * while keeping consecutive short punchy sentences paired on one line.
+ */
+export function splitAffirmationLines(text: string): string[] {
+  const sentences = text
+    .split(/(?<=[.!?])\s+(?=[^\s])/g)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (sentences.length <= 1) return [text];
+
+  const lines: string[] = [];
+  for (const sentence of sentences) {
+    const prev = lines[lines.length - 1];
+    if (prev && prev.length < 24 && prev.length + sentence.length + 1 <= 46) {
+      lines[lines.length - 1] = `${prev} ${sentence}`;
+    } else {
+      lines.push(sentence);
+    }
+  }
+  return lines;
 }
 
 export function uid(prefix: string): string {
@@ -50,6 +88,14 @@ export function createSeedState(anchor: Date = new Date()): PlannerState {
   return {
     version: 1,
     theme: 'light',
+    palette: DEFAULT_PALETTE,
+    account: {
+      name: 'Tâm',
+      email: 'tam@planfor2027.app',
+      bio: 'Kiên định · Chủ động · Bứt phá năm 2027',
+      signedIn: true,
+      provider: 'local',
+    },
     northStar: 'Tập trung sâu · Bứt phá bền vững 2027',
     motto: 'Ít việc hơn nhưng làm tới nơi tới chốn — mỗi quý một cột mốc rõ ràng.',
     keywords: ['Chủ động', 'Kỷ luật nhẹ', 'Sáng tạo'],
@@ -61,6 +107,7 @@ export function createSeedState(anchor: Date = new Date()): PlannerState {
     },
     affirmationFont: 'playwrite',
     calendarGlass: 'clear',
+    reminders: { enabled: true, time: '08:30' },
     affirmations: [...DEFAULT_AFFIRMATIONS],
     visionCards: [
       {
@@ -320,22 +367,173 @@ export function getQuarterStats(state: PlannerState, quarter: Quarter) {
   };
 }
 
+export function getGoogleStorageKey(googleSub: string): string {
+  return `${STORAGE_KEY}:google:${googleSub}`;
+}
+
+export function getAccountStorageKey(account: UserAccount): string {
+  if (!account.signedIn) return GUEST_STORAGE_KEY;
+  if (account.provider === 'google' && account.googleSub) {
+    return getGoogleStorageKey(account.googleSub);
+  }
+  return STORAGE_KEY;
+}
+
+export function deleteLocalAccountBucket(account: UserAccount): void {
+  try {
+    const key = getAccountStorageKey(account);
+    window.localStorage.removeItem(key);
+    if (window.localStorage.getItem(ACTIVE_STORAGE_KEY) === key) {
+      window.localStorage.removeItem(ACTIVE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Clean blank workspace for a brand-new user account so they can configure
+ * their own North Star, goals, Kanban tasks, calendar events, and habits.
+ */
+export function createFreshAccountState(
+  account: UserAccount,
+  theme: 'light' | 'dark' = 'light',
+  palette: ColorPaletteId = DEFAULT_PALETTE,
+): PlannerState {
+  return {
+    version: 1,
+    theme,
+    palette,
+    account,
+    northStar: `Hành trình bứt phá 2027 của ${account.name}`,
+    motto: 'Mỗi ngày tiến thêm 1% với sự rõ ràng và kỷ luật nhẹ nhàng.',
+    keywords: ['Rõ ràng', 'Chủ động', 'Bền bỉ'],
+    quarterThemes: {
+      Q1: 'Khởi động & Nền tảng',
+      Q2: 'Tăng tốc & Thực thi',
+      Q3: 'Tối ưu & Mở rộng',
+      Q4: 'Về đích & Tổng kết',
+    },
+    affirmationFont: 'playwrite',
+    calendarGlass: 'clear',
+    reminders: { enabled: true, time: '08:30' },
+    affirmations: [...DEFAULT_AFFIRMATIONS],
+    visionCards: [],
+    goals: [],
+    tasks: [],
+    events: [],
+    habits: [],
+  };
+}
+
+export function loadStateByKey(key: string): PlannerState | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return parseImportedState(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function loadGoogleAccountState(
+  googleSub: string,
+  email?: string,
+): PlannerState | null {
+  const direct = loadStateByKey(getGoogleStorageKey(googleSub));
+  if (direct) return direct;
+
+  // Auto-recover legacy pre-multi-account data saved in STORAGE_KEY for this same Google user
+  const legacy = loadStateByKey(STORAGE_KEY);
+  if (legacy && legacy.account.provider === 'google') {
+    const sameSub = legacy.account.googleSub && legacy.account.googleSub === googleSub;
+    const sameEmail =
+      email && legacy.account.email.trim().toLowerCase() === email.trim().toLowerCase();
+    if (sameSub || sameEmail) {
+      return legacy;
+    }
+  }
+  return null;
+}
+
+export function loadLegacyLocalState(): PlannerState | null {
+  const legacy = loadStateByKey(STORAGE_KEY);
+  if (!legacy) return null;
+  const hasContent =
+    legacy.goals.length > 0 ||
+    legacy.tasks.length > 0 ||
+    legacy.habits.length > 0 ||
+    Boolean(legacy.visionBoardImage);
+  return hasContent ? legacy : null;
+}
+
+export function loadGuestState(
+  theme: 'light' | 'dark' = 'light',
+  palette: ColorPaletteId = DEFAULT_PALETTE,
+): PlannerState {
+  const existing = loadStateByKey(GUEST_STORAGE_KEY);
+  if (existing) {
+    return {
+      ...existing,
+      theme,
+      palette,
+      account: { ...existing.account, signedIn: false },
+    };
+  }
+  return createFreshAccountState(
+    {
+      name: 'Chế độ khách',
+      email: 'Đăng nhập Google để lưu theo tài khoản riêng',
+      bio: '',
+      signedIn: false,
+      provider: 'local',
+    },
+    theme,
+    palette,
+  );
+}
+
 export function loadPlannerState(): PlannerState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSeedState();
-    const parsed = parseImportedState(raw);
-    return parsed ?? createSeedState();
+    const activeKey = window.localStorage.getItem(ACTIVE_STORAGE_KEY) || STORAGE_KEY;
+    const activeState = loadStateByKey(activeKey);
+    if (activeState) return activeState;
+    if (activeKey !== STORAGE_KEY) {
+      const legacy = loadStateByKey(STORAGE_KEY);
+      if (legacy) return legacy;
+    }
+    return createSeedState();
   } catch {
     return createSeedState();
   }
 }
 
-export function savePlannerState(state: PlannerState): void {
+export function savePlannerState(state: PlannerState): boolean {
+  const key = getAccountStorageKey(state.account);
+  const serialized = JSON.stringify(state);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(key, serialized);
+    window.localStorage.setItem(ACTIVE_STORAGE_KEY, key);
+    return true;
   } catch {
-    // Ignore quota errors silently in restricted storage modes
+    // QuotaExceededError fallback: never drop goals/tasks/habits silently due to a large custom image
+    try {
+      if (key !== GUEST_STORAGE_KEY) {
+        window.localStorage.removeItem(GUEST_STORAGE_KEY);
+      }
+      window.localStorage.setItem(key, serialized);
+      window.localStorage.setItem(ACTIVE_STORAGE_KEY, key);
+      return true;
+    } catch {
+      try {
+        const compact: PlannerState = { ...state, visionBoardImage: undefined };
+        window.localStorage.setItem(key, JSON.stringify(compact));
+        window.localStorage.setItem(ACTIVE_STORAGE_KEY, key);
+        return false;
+      } catch {
+        return false;
+      }
+    }
   }
 }
 
@@ -355,9 +553,38 @@ export function parseImportedState(rawJson: string): PlannerState | null {
     }
 
     const fallback = createSeedState();
+    const rawAccount =
+      data.account && typeof data.account === 'object' ? data.account : undefined;
     return {
       version: typeof data.version === 'number' ? data.version : 1,
       theme: data.theme === 'dark' ? 'dark' : 'light',
+      palette: isColorPaletteId(data.palette) ? data.palette : DEFAULT_PALETTE,
+      account: {
+        name:
+          typeof rawAccount?.name === 'string' && rawAccount.name.trim()
+            ? rawAccount.name.trim().slice(0, 60)
+            : fallback.account.name,
+        email:
+          typeof rawAccount?.email === 'string' && rawAccount.email.trim()
+            ? rawAccount.email.trim().slice(0, 100)
+            : fallback.account.email,
+        bio:
+          typeof rawAccount?.bio === 'string'
+            ? rawAccount.bio.trim().slice(0, 140)
+            : fallback.account.bio,
+        avatar: isSafeImageSrc(rawAccount?.avatar) ? rawAccount.avatar : undefined,
+        signedIn:
+          typeof rawAccount?.signedIn === 'boolean' ? rawAccount.signedIn : true,
+        provider: rawAccount?.provider === 'google' ? 'google' : 'local',
+        googleSub:
+          typeof rawAccount?.googleSub === 'string'
+            ? rawAccount.googleSub.slice(0, 80)
+            : undefined,
+        lastSignedInAt:
+          typeof rawAccount?.lastSignedInAt === 'string'
+            ? rawAccount.lastSignedInAt.slice(0, 40)
+            : undefined,
+      },
       northStar: data.northStar,
       motto: typeof data.motto === 'string' ? data.motto : fallback.motto,
       keywords: Array.isArray(data.keywords) ? data.keywords.slice(0, 6) : fallback.keywords,
@@ -378,6 +605,23 @@ export function parseImportedState(rawJson: string): PlannerState | null {
         data.calendarGlass === 'blur'
           ? data.calendarGlass
           : 'clear',
+      reminders:
+        data.reminders && typeof data.reminders === 'object'
+          ? {
+              enabled:
+                typeof data.reminders.enabled === 'boolean' ? data.reminders.enabled : true,
+              time:
+                typeof data.reminders.time === 'string' &&
+                /^([01]\d|2[0-3]):[0-5]\d$/.test(data.reminders.time)
+                  ? data.reminders.time
+                  : '08:30',
+              lastNotifiedDate:
+                typeof data.reminders.lastNotifiedDate === 'string' &&
+                /^\d{4}-\d{2}-\d{2}$/.test(data.reminders.lastNotifiedDate)
+                  ? data.reminders.lastNotifiedDate
+                  : undefined,
+            }
+          : { enabled: true, time: '08:30' },
       affirmations:
         Array.isArray(data.affirmations) &&
         data.affirmations.every((item) => typeof item === 'string') &&
