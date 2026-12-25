@@ -405,7 +405,10 @@ export function createFreshAccountState(
     theme,
     palette,
     account,
-    northStar: `Hành trình bứt phá 2027 của ${account.name}`,
+    northStar:
+      account.signedIn && account.name.trim() && account.name.trim() !== 'Chế độ khách'
+        ? `Hành trình bứt phá 2027 của ${account.name.trim()}`
+        : 'Hành trình bứt phá 2027',
     motto: 'Mỗi ngày tiến thêm 1% với sự rõ ràng và kỷ luật nhẹ nhàng.',
     keywords: ['Rõ ràng', 'Chủ động', 'Bền bỉ'],
     quarterThemes: {
@@ -585,7 +588,10 @@ export function parseImportedState(rawJson: string): PlannerState | null {
             ? rawAccount.lastSignedInAt.slice(0, 40)
             : undefined,
       },
-      northStar: data.northStar,
+      northStar:
+        data.northStar.trim() === 'Hành trình bứt phá 2027 của Chế độ khách'
+          ? 'Hành trình bứt phá 2027'
+          : data.northStar,
       motto: typeof data.motto === 'string' ? data.motto : fallback.motto,
       keywords: Array.isArray(data.keywords) ? data.keywords.slice(0, 6) : fallback.keywords,
       quarterThemes:

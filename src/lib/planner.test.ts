@@ -249,6 +249,13 @@ describe('2027 calendar & progress logic', () => {
     expect(freshB.palette).toBe('azure-dream');
     expect(freshB.northStar).toContain('Account B');
 
+    const freshGuest = createFreshAccountState(
+      { name: 'Chế độ khách', email: '', bio: '', signedIn: false, provider: 'local' },
+      'light',
+      'velvet-nebula',
+    );
+    expect(freshGuest.northStar).toBe('Hành trình bứt phá 2027');
+
     // End-to-end localStorage roundtrip: deleting everything in Acc B must NEVER affect Acc A
     const store = new Map<string, string>();
     const mockStorage = {
