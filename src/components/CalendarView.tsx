@@ -5,6 +5,7 @@ import {
   Bell,
   BellRing,
   Calendar as CalendarIcon,
+  Check,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
@@ -69,6 +70,220 @@ function getSeasonIndex(monthIndex: number): 0 | 1 | 2 | 3 {
   return 3;
 }
 
+const SWIPE_COMPLETE_THRESHOLD = 46;
+const SWIPE_MAX_OFFSET = 84;
+
+interface SwipeableCalendarEventCardProps {
+  ev: CalendarEvent;
+  onToggleDone: (id: string) => void;
+  onDelete: (id: string) => void;
+}
+
+function SwipeableCalendarEventCard({
+  ev,
+  onToggleDone,
+  onDelete,
+}: SwipeableCalendarEventCardProps) {
+  const cat = CATEGORY_META[ev.category];
+  const isDone = Boolean(ev.done);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const gestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastDx: number;
+    locked: 'none' | 'horizontal' | 'vertical';
+  } | null>(null);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    gestureRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastDx: 0,
+      locked: 'none',
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gestureRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+
+    if (g.locked === 'none') {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (dx > 0 && dx > Math.abs(dy) * 1.15) {
+        g.locked = 'horizontal';
+        setDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore capture error
+        }
+      } else {
+        g.locked = 'vertical';
+        return;
+      }
+    }
+
+    if (g.locked === 'horizontal') {
+      const clamped = Math.max(0, Math.min(SWIPE_MAX_OFFSET, dx));
+      g.lastDx = clamped;
+      setDragX(clamped);
+    }
+  };
+
+  const finishGesture = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+    const g = gestureRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const shouldToggle =
+      !cancelled && g.locked === 'horizontal' && g.lastDx >= SWIPE_COMPLETE_THRESHOLD;
+    gestureRef.current = null;
+    setDragging(false);
+    setDragX(0);
+    if (shouldToggle) {
+      onToggleDone(ev.id);
+    }
+  };
+
+  const swipeReady = dragX >= SWIPE_COMPLETE_THRESHOLD;
+
+  return (
+    <div className="relative overflow-hidden rounded-xl sm:rounded-2xl">
+      {/* Neon green swipe-right reveal track */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 flex items-center gap-1.5 px-3 transition-opacity duration-150 ${
+          dragX > 4 ? 'opacity-100' : 'opacity-0'
+        } ${
+          swipeReady
+            ? 'bg-[#39FF14]/35 text-[#C8FFB8]'
+            : 'bg-[#39FF14]/16 text-[#8CFF73]'
+        }`}
+      >
+        <span
+          className={`flex h-5 w-5 items-center justify-center rounded-full border transition-transform duration-150 sm:h-6 sm:w-6 ${
+            swipeReady
+              ? 'scale-110 border-[#39FF14] bg-[#39FF14] text-[#042407] shadow-[0_0_12px_rgba(57,255,20,0.95)]'
+              : 'scale-90 border-[#39FF14]/70 bg-[#39FF14]/20 text-[#39FF14]'
+          }`}
+        >
+          <Check className="h-3 w-3 stroke-[3] sm:h-3.5 sm:w-3.5" />
+        </span>
+        <span className="text-[9px] font-bold tracking-wide sm:text-xs">
+          {isDone ? 'Bỏ hoàn thành' : 'Hoàn thành'}
+        </span>
+      </div>
+
+      {/* Foreground swipeable card */}
+      <div
+        title="Tick hoặc kéo nhẹ sang phải để đánh dấu hoàn thành"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishGesture(e, false)}
+        onPointerCancel={(e) => finishGesture(e, true)}
+        style={{
+          transform: dragX > 0 ? `translate3d(${dragX}px, 0, 0)` : undefined,
+        }}
+        className={`relative flex touch-pan-y select-none items-start justify-between gap-1.5 rounded-xl border p-1.5 sm:gap-2.5 sm:rounded-2xl sm:p-3 ${
+          dragging ? '' : 'transition-[transform,background-color,border-color,box-shadow] duration-250 ease-out'
+        } ${
+          isDone
+            ? 'border-[#39FF14]/90 bg-[#0D2E12]/80 shadow-[0_0_18px_-4px_rgba(57,255,20,0.65),inset_0_0_14px_rgba(57,255,20,0.2)]'
+            : 'border-white/20 bg-black/38 hover:border-white/35'
+        }`}
+      >
+        {/* Left Tick Button */}
+        <button
+          type="button"
+          onClick={() => onToggleDone(ev.id)}
+          aria-pressed={isDone}
+          aria-label={isDone ? 'Bỏ đánh dấu hoàn thành sự kiện' : 'Đánh dấu hoàn thành sự kiện'}
+          className={`touch-press mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border transition sm:h-5 sm:w-5 ${
+            isDone
+              ? 'border-[#39FF14] bg-[#39FF14] text-[#042407] shadow-[0_0_12px_rgba(57,255,20,0.9)]'
+              : 'border-white/40 bg-white/10 text-transparent hover:border-[#39FF14]/85 hover:bg-[#39FF14]/15 hover:text-[#39FF14]/70'
+          }`}
+        >
+          <Check className="h-2.5 w-2.5 stroke-[3] sm:h-3 sm:w-3" />
+        </button>
+
+        <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-semibold sm:gap-1.5 sm:px-2 sm:text-[10px] ${
+                isDone
+                  ? 'border-[#39FF14]/55 bg-[#39FF14]/18 text-[#C8FFB8]'
+                  : 'border-white/20 bg-white/12 text-white/90'
+              }`}
+            >
+              <CategoryIcon category={ev.category} className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+              {cat.label}
+            </span>
+            {ev.time && (
+              <span
+                className={`font-mono-num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-semibold sm:text-[10px] ${
+                  isDone ? 'bg-[#39FF14]/18 text-[#B5FFA1]' : 'bg-white/12 text-white/85'
+                }`}
+              >
+                <Clock className="h-2.5 w-2.5" />
+                {ev.time}
+              </span>
+            )}
+            {isDone && (
+              <span className="inline-flex items-center rounded-full bg-[#39FF14] px-1.5 py-0.5 text-[8px] font-extrabold text-[#042407] shadow-[0_0_10px_rgba(57,255,20,0.75)] sm:px-2 sm:text-[9.5px]">
+                Đã xong
+              </span>
+            )}
+          </div>
+          <p
+            className={`text-[10px] leading-snug font-semibold sm:text-sm ${
+              isDone
+                ? 'text-[#C8FFB8] line-through decoration-[#39FF14] decoration-2'
+                : 'text-white'
+            }`}
+          >
+            {ev.title}
+          </p>
+          {ev.reminderMinutes && ev.reminderMinutes.length > 0 && (
+            <p
+              className={`flex flex-wrap items-center gap-1 text-[8px] font-medium sm:text-[10.5px] ${
+                isDone ? 'text-[#8CFF73]/75 line-through' : 'text-amber-200/95'
+              }`}
+            >
+              <Bell className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" />
+              <span>Nhắc: {ev.reminderMinutes.map(formatReminderLeadLabel).join(' · ')}</span>
+            </p>
+          )}
+          {ev.note && (
+            <p
+              className={`hidden text-xs sm:block ${
+                isDone ? 'text-[#B5FFA1]/75' : 'text-white/75'
+              }`}
+            >
+              {ev.note}
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onDelete(ev.id)}
+          aria-label="Xóa sự kiện"
+          className="shrink-0 cursor-pointer rounded-lg p-1 text-white/65 hover:bg-rose-500/25 hover:text-rose-200 sm:p-1.5"
+        >
+          <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function CalendarView({ state, onUpdate, onNotify }: CalendarViewProps) {
   const scopeRef = useRef<HTMLDivElement>(null);
   const testTimerRef = useRef<number | null>(null);
@@ -120,7 +335,11 @@ export function CalendarView({ state, onUpdate, onNotify }: CalendarViewProps) {
     for (const ev of state.events) {
       const e = ensure(ev.date);
       e.events.push(ev);
-      e.dots.push(CATEGORY_META[ev.category].dot);
+      e.dots.push(
+        ev.done
+          ? 'bg-[#39FF14] shadow-[0_0_8px_rgba(57,255,20,0.95)]'
+          : CATEGORY_META[ev.category].dot,
+      );
     }
     for (const t of state.tasks) {
       if (!t.dueDate) continue;
@@ -264,6 +483,22 @@ export function CalendarView({ state, onUpdate, onNotify }: CalendarViewProps) {
         perm === 'granted'
           ? `Đã lưu lịch kèm ${ev.reminderMinutes.length} mốc nhắc lên màn hình chờ`
           : `Đã lưu lịch (${ev.reminderMinutes.length} mốc nhắc trong ứng dụng)`,
+      );
+    }
+  };
+
+  const toggleEventDone = (id: string) => {
+    const target = state.events.find((e) => e.id === id);
+    const nextDone = !target?.done;
+    onUpdate((prev) => ({
+      ...prev,
+      events: prev.events.map((e) => (e.id === id ? { ...e, done: nextDone } : e)),
+    }));
+    if (target) {
+      onNotify?.(
+        nextDone
+          ? `Đã hoàn thành "${target.title}"`
+          : `Đã bỏ đánh dấu hoàn thành "${target.title}"`,
       );
     }
   };
@@ -618,52 +853,14 @@ export function CalendarView({ state, onUpdate, onNotify }: CalendarViewProps) {
                       </div>
                     ))}
 
-                    {dayEvents.map((ev) => {
-                      const cat = CATEGORY_META[ev.category];
-                      return (
-                        <div
-                          key={ev.id}
-                          className="flex items-start justify-between gap-1 rounded-xl border border-white/20 bg-black/36 p-1.5 sm:gap-2 sm:rounded-2xl sm:p-3"
-                        >
-                          <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/12 px-1.5 py-0.5 text-[8px] font-semibold text-white/90 sm:gap-1.5 sm:px-2 sm:text-[10px]">
-                                <CategoryIcon category={ev.category} className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                                {cat.label}
-                              </span>
-                              {ev.time && (
-                                <span className="font-mono-num inline-flex items-center gap-0.5 rounded-full bg-white/12 px-1.5 py-0.5 text-[8px] font-semibold text-white/85 sm:text-[10px]">
-                                  <Clock className="h-2.5 w-2.5" />
-                                  {ev.time}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[10px] leading-snug font-semibold text-white sm:text-sm">
-                              {ev.title}
-                            </p>
-                            {ev.reminderMinutes && ev.reminderMinutes.length > 0 && (
-                              <p className="flex flex-wrap items-center gap-1 text-[8px] font-medium text-amber-200/95 sm:text-[10.5px]">
-                                <Bell className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" />
-                                <span>
-                                  Nhắc: {ev.reminderMinutes.map(formatReminderLeadLabel).join(' · ')}
-                                </span>
-                              </p>
-                            )}
-                            {ev.note && (
-                              <p className="hidden text-xs text-white/75 sm:block">{ev.note}</p>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => deleteEvent(ev.id)}
-                            aria-label="Xóa sự kiện"
-                            className="shrink-0 cursor-pointer rounded-lg p-1 text-white/65 hover:bg-rose-500/25 hover:text-rose-200 sm:p-1.5"
-                          >
-                            <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                          </button>
-                        </div>
-                      );
-                    })}
+                    {dayEvents.map((ev) => (
+                      <SwipeableCalendarEventCard
+                        key={ev.id}
+                        ev={ev}
+                        onToggleDone={toggleEventDone}
+                        onDelete={deleteEvent}
+                      />
+                    ))}
 
                     {dayGoals.map((g) => (
                       <div

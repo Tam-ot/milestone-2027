@@ -73,6 +73,7 @@ export function getDueCalendarEventReminders(
   const due: DueEventReminder[] = [];
 
   for (const ev of events) {
+    if (ev.done) continue;
     const leads = ev.reminderMinutes;
     if (!leads || leads.length === 0) continue;
 
@@ -167,7 +168,7 @@ export function buildDailyReminderSummary(
       if (b.status === 'doing' && a.status !== 'doing') return 1;
       return 0;
     });
-  const todayEvents = state.events.filter((e) => e.date === todayIso);
+  const todayEvents = state.events.filter((e) => e.date === todayIso && !e.done);
 
   const pendingCount =
     uncheckedHabits.length + activeGoals.length + openTasks.length + todayEvents.length;

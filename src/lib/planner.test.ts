@@ -406,6 +406,16 @@ describe('2027 calendar & progress logic', () => {
       new Date(2027, 4, 10, 10, 0),
     );
     expect(dueOnTime.some((d) => d.leadMinutes === 0 && d.body.includes('Đã đến giờ'))).toBe(true);
+
+    // Completed events (done: true) do not trigger future reminders or count as pending today
+    const completedEv = { ...mutableEv, done: true };
+    expect(
+      getDueCalendarEventReminders([completedEv], new Set(), new Date(2027, 4, 10, 10, 0)),
+    ).toHaveLength(0);
+    const seedWithDoneEvent = { ...createSeedState(new Date(2027, 4, 10)), events: [completedEv] };
+    expect(
+      buildDailyReminderSummary(seedWithDoneEvent, new Date(2027, 4, 10, 9, 0)).todayEvents,
+    ).toHaveLength(0);
   });
 
   it('validates Supabase cloud config and deletes local account bucket cleanly', () => {

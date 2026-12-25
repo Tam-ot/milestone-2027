@@ -114,6 +114,8 @@ export interface CalendarEvent {
   time?: string;
   /** Selected reminder lead times in minutes before event start */
   reminderMinutes?: EventReminderLeadMinutes[];
+  /** True when the user checked off or swiped right to complete the scheduled event */
+  done?: boolean;
   category: Category;
   note: string;
 }
