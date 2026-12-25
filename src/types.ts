@@ -128,6 +128,13 @@ export interface Habit {
   logs: Record<string, boolean>; // YYYY-MM-DD -> completed
 }
 
+export interface TodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+}
+
 export interface UserAccount {
   name: string;
   email: string;
@@ -166,6 +173,7 @@ export interface PlannerState {
   tasks: KanbanTask[];
   events: CalendarEvent[];
   habits: Habit[];
+  todos?: TodoItem[];
 }
 
 export const CATEGORY_META: Record<

@@ -77,7 +77,7 @@ const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof C
   { id: 'goals', label: 'Mục tiêu & Quý', shortLabel: 'Mục tiêu', icon: Target },
   { id: 'kanban', label: 'Kanban 2027', shortLabel: 'Kanban', icon: KanbanSquare },
   { id: 'calendar', label: 'Lịch 2027', shortLabel: 'Lịch', icon: CalendarDays },
-  { id: 'habits', label: 'Thói quen', shortLabel: 'Thói quen', icon: Flame },
+  { id: 'habits', label: 'Thói quen & To do', shortLabel: 'Thói quen', icon: Flame },
   { id: 'focus', label: 'Time Focus', shortLabel: 'Focus', icon: Timer },
   { id: 'analytics', label: 'Tổng kết 2027', shortLabel: 'Tổng kết', icon: BarChart3 },
 ];

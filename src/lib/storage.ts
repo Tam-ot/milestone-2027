@@ -5,6 +5,7 @@ import {
   type HandwritingFontId,
   type PlannerState,
   type Quarter,
+  type TodoItem,
   type UserAccount,
 } from '../types';
 import { getRecentDates } from './date2027';
@@ -338,6 +339,11 @@ export function createSeedState(anchor: Date = new Date()): PlannerState {
         logs: logDays([4, 5, 6, 7, 8, 9]),
       },
     ],
+    todos: [
+      { id: 'todo-1', text: 'Soát lại mục tiêu trọng tâm tuần này', done: false, createdAt: '2026-12-25' },
+      { id: 'todo-2', text: 'Uống đủ 2L nước & đi bộ 15 phút', done: false, createdAt: '2026-12-25' },
+      { id: 'todo-3', text: 'Chốt danh sách 3 việc quan trọng cho ngày mai', done: true, createdAt: '2026-12-25' },
+    ],
   };
 }
 
@@ -426,6 +432,7 @@ export function createFreshAccountState(
     tasks: [],
     events: [],
     habits: [],
+    todos: [],
   };
 }
 
@@ -639,6 +646,16 @@ export function parseImportedState(rawJson: string): PlannerState | null {
       tasks: data.tasks,
       events: Array.isArray(data.events) ? data.events : fallback.events,
       habits: data.habits,
+      todos: Array.isArray(data.todos)
+        ? data.todos.filter(
+            (item): item is TodoItem =>
+              Boolean(item) &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              typeof item.text === 'string' &&
+              typeof item.done === 'boolean',
+          )
+        : [],
     };
   } catch {
     return null;

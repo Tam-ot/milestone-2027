@@ -416,6 +416,23 @@ describe('2027 calendar & progress logic', () => {
     expect(
       buildDailyReminderSummary(seedWithDoneEvent, new Date(2027, 4, 10, 9, 0)).todayEvents,
     ).toHaveLength(0);
+    // Legacy imported state without todos defaults cleanly; valid todos round-trip
+    const parsedLegacy = parseImportedState(
+      JSON.stringify({ ...seedWithDoneEvent, todos: undefined }),
+    );
+    expect(parsedLegacy?.todos).toEqual([]);
+
+    const parsedWithTodos = parseImportedState(
+      JSON.stringify({
+        ...seedWithDoneEvent,
+        todos: [
+          { id: 't1', text: 'Gửi email khách hàng', done: false, createdAt: '2026-12-25' },
+          { bad: true },
+        ],
+      }),
+    );
+    expect(parsedWithTodos?.todos).toHaveLength(1);
+    expect(parsedWithTodos?.todos?.[0]?.text).toBe('Gửi email khách hàng');
   });
 
   it('validates Supabase cloud config and deletes local account bucket cleanly', () => {
