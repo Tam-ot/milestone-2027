@@ -1,11 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
+  Bell,
+  BellRing,
   Calendar as CalendarIcon,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Plus,
   Sparkles,
   Target,
@@ -16,6 +19,7 @@ import {
   type CalendarEvent,
   type CalendarGlassMode,
   type Category,
+  type EventReminderLeadMinutes,
   type PlannerState,
 } from '../types';
 import {
@@ -26,6 +30,14 @@ import {
   getMonthGrid2027,
   getVietnamHolidaysByDate,
 } from '../lib/date2027';
+import {
+  EVENT_REMINDER_OPTIONS,
+  formatReminderLeadLabel,
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  sendBrowserNotification,
+  type BrowserNotifPermission,
+} from '../lib/reminders';
 import { uid } from '../lib/storage';
 import { CategoryIcon } from './CategoryBadge';
 
@@ -34,6 +46,7 @@ gsap.registerPlugin(useGSAP);
 interface CalendarViewProps {
   state: PlannerState;
   onUpdate: (updater: (prev: PlannerState) => PlannerState) => void;
+  onNotify?: (msg: string) => void;
 }
 
 const GLASS_MODES: { id: CalendarGlassMode; label: string; hint: string }[] = [
@@ -56,13 +69,26 @@ function getSeasonIndex(monthIndex: number): 0 | 1 | 2 | 3 {
   return 3;
 }
 
-export function CalendarView({ state, onUpdate }: CalendarViewProps) {
+export function CalendarView({ state, onUpdate, onNotify }: CalendarViewProps) {
   const scopeRef = useRef<HTMLDivElement>(null);
+  const testTimerRef = useRef<number | null>(null);
   const [month, setMonth] = useState(0); // 0 = Jan 2027
   const [selectedDate, setSelectedDate] = useState('2027-01-01');
   const [newTitle, setNewTitle] = useState('');
   const [newNote, setNewNote] = useState('');
+  const [newTime, setNewTime] = useState('09:00');
   const [newCategory, setNewCategory] = useState<Category>('personal');
+  const [newReminders, setNewReminders] = useState<EventReminderLeadMinutes[]>([0, 15]);
+  const [notifPerm, setNotifPerm] = useState<BrowserNotifPermission>(() =>
+    getBrowserNotificationPermission(),
+  );
+  const [testCountdown, setTestCountdown] = useState<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (testTimerRef.current) window.clearInterval(testTimerRef.current);
+    };
+  }, []);
 
   const glassMode: CalendarGlassMode = state.calendarGlass ?? 'clear';
   const glassClass =
@@ -163,13 +189,61 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
     setSelectedDate(`2027-${mStr}-01`);
   };
 
-  const addEvent = (e: React.FormEvent) => {
+  const toggleReminderLead = (mins: EventReminderLeadMinutes) => {
+    setNewReminders((prev) =>
+      prev.includes(mins)
+        ? prev.filter((m) => m !== mins)
+        : [...prev, mins].sort((a, b) => a - b),
+    );
+  };
+
+  const handleTestLockScreenNotification = async () => {
+    let perm = getBrowserNotificationPermission();
+    if (perm === 'default') {
+      perm = await requestBrowserNotificationPermission();
+    }
+    setNotifPerm(perm);
+
+    if (perm !== 'granted') {
+      onNotify?.(
+        perm === 'denied'
+          ? 'Trình duyệt đang chặn thông báo — hãy bật lại quyền Thông báo cho trang web trong Cài đặt trình duyệt'
+          : 'Thiết bị chưa hỗ trợ thông báo màn hình chờ của trình duyệt',
+      );
+      return;
+    }
+
+    if (testTimerRef.current) window.clearInterval(testTimerRef.current);
+    setTestCountdown(5);
+    onNotify?.('Đếm ngược 5 giây — hãy khóa màn hình điện thoại hoặc thu nhỏ cửa sổ để kiểm tra!');
+
+    let left = 5;
+    testTimerRef.current = window.setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        if (testTimerRef.current) window.clearInterval(testTimerRef.current);
+        testTimerRef.current = null;
+        setTestCountdown(null);
+        void sendBrowserNotification(
+          'Lịch 2027 · Thông báo thử thành công!',
+          `Thông báo màn hình chờ đã hoạt động trên thiết bị của bạn (ngày ${formatDateVi(selectedDate)} · ${newTime}).`,
+          `milestone-lockscreen-test-${Date.now()}`,
+        );
+      } else {
+        setTestCountdown(left);
+      }
+    }, 1000);
+  };
+
+  const addEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
     const ev: CalendarEvent = {
       id: uid('evt'),
       title: newTitle.trim(),
       date: selectedDate,
+      time: newTime || '09:00',
+      reminderMinutes: newReminders.length > 0 ? [...newReminders] : undefined,
       category: newCategory,
       note: newNote.trim(),
     };
@@ -179,6 +253,19 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
     }));
     setNewTitle('');
     setNewNote('');
+
+    if (ev.reminderMinutes && ev.reminderMinutes.length > 0) {
+      let perm = getBrowserNotificationPermission();
+      if (perm === 'default') {
+        perm = await requestBrowserNotificationPermission();
+        setNotifPerm(perm);
+      }
+      onNotify?.(
+        perm === 'granted'
+          ? `Đã lưu lịch kèm ${ev.reminderMinutes.length} mốc nhắc lên màn hình chờ`
+          : `Đã lưu lịch (${ev.reminderMinutes.length} mốc nhắc trong ứng dụng)`,
+      );
+    }
   };
 
   const deleteEvent = (id: string) => {
@@ -197,6 +284,21 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Lock-screen / Desktop 5-second Notification Verification Button */}
+          <button
+            type="button"
+            disabled={testCountdown !== null}
+            onClick={() => void handleTestLockScreenNotification()}
+            className="touch-press inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent-text)] transition hover:brightness-105 disabled:cursor-wait disabled:opacity-80"
+          >
+            <BellRing className={`h-3.5 w-3.5 ${testCountdown !== null ? 'animate-bounce' : ''}`} />
+            {testCountdown !== null
+              ? `Gửi sau ${testCountdown}s (khóa màn hình đi!)`
+              : notifPerm === 'granted'
+                ? 'Thử thông báo màn hình chờ (5s)'
+                : 'Bật & thử thông báo màn hình chờ'}
+          </button>
+
           {/* 3-Mode Glass Switcher: Clear (iOS) / Frosted (Concept) / Blur (One UI) */}
           <div
             role="radiogroup"
@@ -524,13 +626,29 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                           className="flex items-start justify-between gap-1 rounded-xl border border-white/20 bg-black/36 p-1.5 sm:gap-2 sm:rounded-2xl sm:p-3"
                         >
                           <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/12 px-1.5 py-0.5 text-[8px] font-semibold text-white/90 sm:gap-1.5 sm:px-2 sm:text-[10px]">
-                              <CategoryIcon category={ev.category} className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              {cat.label}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/12 px-1.5 py-0.5 text-[8px] font-semibold text-white/90 sm:gap-1.5 sm:px-2 sm:text-[10px]">
+                                <CategoryIcon category={ev.category} className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                                {cat.label}
+                              </span>
+                              {ev.time && (
+                                <span className="font-mono-num inline-flex items-center gap-0.5 rounded-full bg-white/12 px-1.5 py-0.5 text-[8px] font-semibold text-white/85 sm:text-[10px]">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {ev.time}
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[10px] leading-snug font-semibold text-white sm:text-sm">
                               {ev.title}
                             </p>
+                            {ev.reminderMinutes && ev.reminderMinutes.length > 0 && (
+                              <p className="flex flex-wrap items-center gap-1 text-[8px] font-medium text-amber-200/95 sm:text-[10.5px]">
+                                <Bell className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" />
+                                <span>
+                                  Nhắc: {ev.reminderMinutes.map(formatReminderLeadLabel).join(' · ')}
+                                </span>
+                              </p>
+                            )}
                             {ev.note && (
                               <p className="hidden text-xs text-white/75 sm:block">{ev.note}</p>
                             )}
@@ -582,7 +700,7 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
 
               {/* Quick Add Event for Selected Day */}
               <form
-                onSubmit={addEvent}
+                onSubmit={(e) => void addEvent(e)}
                 className="mt-2 space-y-1.5 border-t border-white/20 pt-2 sm:mt-4 sm:space-y-2 sm:pt-4"
               >
                 <p className="truncate text-[9px] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] sm:text-xs">
@@ -596,6 +714,13 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                   className="w-full rounded-lg border border-white/25 bg-black/36 px-2 py-1 text-[10px] text-white placeholder:text-white/60 focus:border-[var(--accent)] focus:outline-none sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"
                 />
                 <div className="flex flex-col gap-1 sm:flex-row sm:gap-2">
+                  <input
+                    type="time"
+                    value={newTime}
+                    onChange={(e) => setNewTime(e.target.value)}
+                    aria-label="Giờ diễn ra sự kiện"
+                    className="font-mono-num rounded-lg border border-white/25 bg-black/36 px-2 py-1 text-[10px] text-white focus:border-[var(--accent)] focus:outline-none sm:w-28 sm:rounded-xl sm:px-2.5 sm:py-2 sm:text-xs"
+                  />
                   <input
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
@@ -615,12 +740,42 @@ export function CalendarView({ state, onUpdate }: CalendarViewProps) {
                     ))}
                   </select>
                 </div>
+
+                {/* Event Reminder Lead-Time Selector: On time, 5m, 15m, 30m, 1d, 2d, 5d */}
+                <div className="space-y-1">
+                  <p className="flex items-center gap-1 text-[8.5px] font-semibold text-white/80 sm:text-[11px]">
+                    <Bell className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
+                    Thông báo trước:
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {EVENT_REMINDER_OPTIONS.map((opt) => {
+                      const active = newReminders.includes(opt.minutes);
+                      return (
+                        <button
+                          key={opt.minutes}
+                          type="button"
+                          onClick={() => toggleReminderLead(opt.minutes)}
+                          title={opt.label}
+                          aria-pressed={active}
+                          className={`touch-press cursor-pointer rounded-full border px-1.5 py-0.5 text-[8.5px] font-semibold transition sm:px-2 sm:py-0.5 sm:text-[10.5px] ${
+                            active
+                              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs'
+                              : 'border-white/20 bg-black/30 text-white/75 hover:border-white/45 hover:text-white'
+                          }`}
+                        >
+                          {opt.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   className="touch-press inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-2 py-1.5 text-[10px] font-semibold text-[var(--accent-ink)] shadow-[0_8px_20px_-8px_var(--accent-shadow)] hover:bg-[var(--accent-hover)] sm:gap-1.5 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-xs"
                 >
                   <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
-                  Lưu lịch
+                  Lưu lịch &amp; hẹn nhắc
                 </button>
               </form>
             </aside>

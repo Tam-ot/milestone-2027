@@ -19,10 +19,15 @@ import {
   buildDailyReminderSummary,
   formatTimeHHMM,
   getBrowserNotificationPermission,
+  getDueCalendarEventReminders,
   isReminderDueToday,
+  loadFiredEventReminderKeys,
+  registerNotificationServiceWorker,
   requestBrowserNotificationPermission,
+  saveFiredEventReminderKeys,
   sendBrowserNotification,
   type BrowserNotifPermission,
+  type DueEventReminder,
 } from '../lib/reminders';
 import { getGoalProgress } from '../lib/storage';
 
@@ -42,9 +47,15 @@ export function ReminderBell({
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [bannerOpen, setBannerOpen] = useState(false);
+  const [eventAlert, setEventAlert] = useState<DueEventReminder | null>(null);
   const [permission, setPermission] = useState<BrowserNotifPermission>(() =>
     getBrowserNotificationPermission(),
   );
+
+  // Pre-register Service Worker so Android & Desktop lock-screen notifications are ready
+  useEffect(() => {
+    void registerNotificationServiceWorker();
+  }, []);
 
   const settings = state.reminders ?? DEFAULT_REMINDER_SETTINGS;
   const summary = useMemo(() => buildDailyReminderSummary(state), [state]);
@@ -86,7 +97,7 @@ export function ReminderBell({
       const latest = buildDailyReminderSummary(curState, now);
       if (!latest.hasPlans) return;
 
-      sendBrowserNotification(latest.title, latest.body);
+      void sendBrowserNotification(latest.title, latest.body);
       setBannerOpen(true);
       updateRemindersRef.current({ ...curSettings, lastNotifiedDate: latest.todayIso });
     };
@@ -95,6 +106,26 @@ export function ReminderBell({
     const id = window.setInterval(checkAndTrigger, 30_000);
     return () => window.clearInterval(id);
   }, [settings.enabled, settings.time, settings.lastNotifiedDate, summary.hasPlans]);
+
+  // Calendar event reminder scheduler (on-time, 5m, 15m, 30m, 1d, 2d, 5d before event)
+  useEffect(() => {
+    const checkEvents = () => {
+      const fired = loadFiredEventReminderKeys();
+      const dueList = getDueCalendarEventReminders(stateRef.current.events, fired, new Date());
+      if (dueList.length === 0) return;
+
+      for (const item of dueList) {
+        fired.add(item.key);
+        void sendBrowserNotification(item.title, item.body, item.key);
+      }
+      saveFiredEventReminderKeys(fired);
+      setEventAlert(dueList[dueList.length - 1]);
+    };
+
+    checkEvents();
+    const id = window.setInterval(checkEvents, 15_000);
+    return () => window.clearInterval(id);
+  }, [state.events]);
 
   const handleToggleEnabled = () => {
     const nextEnabled = !settings.enabled;
@@ -127,21 +158,25 @@ export function ReminderBell({
     const result = await requestBrowserNotificationPermission();
     setPermission(result);
     if (result === 'granted') {
-      sendBrowserNotification(summary.title, summary.body);
-      onNotify('Đã bật thông báo trình duyệt — bạn sẽ nhận nhắc nhở đúng giờ!');
+      await sendBrowserNotification(summary.title, summary.body);
+      onNotify('Đã bật thông báo màn hình chờ & máy tính — bạn sẽ nhận nhắc nhở đúng giờ!');
     } else if (result === 'denied') {
       onNotify('Trình duyệt đang chặn thông báo — ứng dụng vẫn nhắc ngay trên web');
     }
   };
 
-  const handleSendTest = () => {
-    const sentNative = sendBrowserNotification(summary.title, summary.body);
+  const handleSendTest = async () => {
+    const sentNative = await sendBrowserNotification(
+      summary.title,
+      summary.body,
+      `milestone-test-${Date.now()}`,
+    );
     setBannerOpen(true);
     setOpen(false);
     onNotify(
       sentNative
-        ? 'Đã gửi thông báo nhắc nhở lên máy và trong ứng dụng'
-        : 'Đã hiển thị thông báo nhắc nhở trong ứng dụng',
+        ? 'Đã gửi thông báo lên màn hình chờ & thanh thông báo của thiết bị'
+        : 'Đã hiển thị thông báo nhắc nhở trong ứng dụng (bật quyền trình duyệt để hiện màn hình chờ)',
     );
   };
 
@@ -393,8 +428,57 @@ export function ReminderBell({
         )}
       </div>
 
+      {/* Floating Calendar Event Reminder Alert */}
+      {eventAlert && (
+        <aside
+          role="alert"
+          className="fixed top-16 right-3 left-3 z-[55] mx-auto max-w-md rounded-2xl border border-red-400/55 bg-white/97 p-4 shadow-[0_22px_48px_-14px_rgba(239,68,68,0.28)] sm:right-5 sm:left-auto sm:mx-0 dark:bg-[#1B263B]/98 dark:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.75)]"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500 text-white shadow-sm">
+              <BellRing className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-display text-sm font-extrabold text-[var(--ink)]">
+                  {eventAlert.title}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEventAlert(null)}
+                  aria-label="Đóng thông báo lịch"
+                  className="cursor-pointer rounded-lg p-1 text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{eventAlert.body}</p>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEventAlert(null);
+                    jumpTo('calendar');
+                  }}
+                  className="touch-press cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                >
+                  Mở Lịch 2027
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventAlert(null)}
+                  className="cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                >
+                  Đã biết
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
+
       {/* Floating Daily Reminder Card (always visible in-app when due, even without browser push) */}
-      {bannerOpen && (
+      {bannerOpen && !eventAlert && (
         <aside
           role="alert"
           className="fixed top-16 right-3 left-3 z-50 mx-auto max-w-md rounded-2xl border border-[var(--accent-border)] bg-white/96 p-4 shadow-[0_22px_48px_-14px_rgba(15,23,42,0.28)] sm:right-5 sm:left-auto sm:mx-0 dark:bg-[#1B263B]/97 dark:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.7)]"

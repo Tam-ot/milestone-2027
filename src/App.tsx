@@ -704,7 +704,9 @@ export function App() {
                 />
               )}
               {activeTab === 'kanban' && <KanbanView state={state} onUpdate={setState} />}
-              {activeTab === 'calendar' && <CalendarView state={state} onUpdate={setState} />}
+              {activeTab === 'calendar' && (
+                <CalendarView state={state} onUpdate={setState} onNotify={showToast} />
+              )}
               {activeTab === 'habits' && <HabitsView state={state} onUpdate={setState} />}
               {activeTab === 'focus' && <FocusView onNotify={showToast} />}
               {activeTab === 'analytics' && <AnalyticsView state={state} />}

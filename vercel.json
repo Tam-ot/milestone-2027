@@ -1,11 +1,20 @@
 {
   "rewrites": [
     {
-      "source": "/((?!privacy\\.html|delete-account\\.html|manifest\\.json|assets/|audio/|calendar/|mascot/|milestone-logo\\.png|vision-board-2027\\.jpg|donate-qr\\.jpg).*)",
+      "source": "/((?!privacy\\.html|delete-account\\.html|manifest\\.json|sw\\.js|assets/|audio/|calendar/|mascot/|milestone-logo\\.png|vision-board-2027\\.jpg|donate-qr\\.jpg).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
     {
       "source": "/(audio|calendar|mascot)/(.*)",
       "headers": [

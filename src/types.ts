@@ -103,10 +103,17 @@ export interface KanbanTask {
   createdAt: string;
 }
 
+/** Minutes before a calendar event to fire a notification: 0 (on time), 5m, 15m, 30m, 1d, 2d, 5d */
+export type EventReminderLeadMinutes = 0 | 5 | 15 | 30 | 1440 | 2880 | 7200;
+
 export interface CalendarEvent {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD in 2027
+  date: string; // YYYY-MM-DD
+  /** Optional event local time in 24h HH:MM format, defaults to 09:00 */
+  time?: string;
+  /** Selected reminder lead times in minutes before event start */
+  reminderMinutes?: EventReminderLeadMinutes[];
   category: Category;
   note: string;
 }

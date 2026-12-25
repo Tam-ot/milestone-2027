@@ -34,7 +34,13 @@ import {
   getNextFocusTrackIndex,
 } from './focusAudio';
 import { getMascotWelcomeGreeting } from '../components/GoatMascot';
-import { buildDailyReminderSummary, isReminderDueToday } from './reminders';
+import {
+  EVENT_REMINDER_OPTIONS,
+  buildDailyReminderSummary,
+  getDueCalendarEventReminders,
+  getEventTriggerTimestamp,
+  isReminderDueToday,
+} from './reminders';
 import { isValidSupabaseConfig } from './supabaseSync';
 
 describe('2027 calendar & progress logic', () => {
@@ -356,6 +362,50 @@ describe('2027 calendar & progress logic', () => {
 
     const empty = { ...seed, habits: [], goals: [], tasks: [], events: [] };
     expect(buildDailyReminderSummary(empty, morningAfter).hasPlans).toBe(false);
+  });
+
+  it('schedules calendar event reminders for on-time, 5m, 15m, 30m, 1d, 2d, and 5d leads without duplicates', () => {
+    expect(EVENT_REMINDER_OPTIONS.map((o) => o.minutes)).toEqual([0, 5, 15, 30, 1440, 2880, 7200]);
+
+    const ev = {
+      id: 'evt-test',
+      title: 'Họp chốt dự án 2027',
+      date: '2027-05-10',
+      time: '10:00',
+      reminderMinutes: [0, 5, 15, 30, 1440, 2880, 7200] as const,
+      category: 'career' as const,
+      note: 'Chuẩn bị slide',
+    };
+    const mutableEv = { ...ev, reminderMinutes: [...ev.reminderMinutes] };
+
+    // 5 days before (2027-05-05 10:00)
+    const fiveDaysBefore = new Date(2027, 4, 5, 10, 1);
+    expect(getEventTriggerTimestamp(mutableEv, 7200)).toBe(new Date(2027, 4, 5, 10, 0).getTime());
+    const due5d = getDueCalendarEventReminders([mutableEv], new Set(), fiveDaysBefore);
+    expect(due5d).toHaveLength(1);
+    expect(due5d[0].leadMinutes).toBe(7200);
+    expect(due5d[0].body).toContain('5 ngày');
+
+    // Deduplication: once delivered key is stored, does not fire again
+    expect(
+      getDueCalendarEventReminders([mutableEv], new Set([due5d[0].key]), fiveDaysBefore),
+    ).toHaveLength(0);
+
+    // 15 minutes before (2027-05-10 09:45)
+    const due15m = getDueCalendarEventReminders(
+      [mutableEv],
+      new Set(),
+      new Date(2027, 4, 10, 9, 46),
+    );
+    expect(due15m.some((d) => d.leadMinutes === 15)).toBe(true);
+
+    // On time (2027-05-10 10:00)
+    const dueOnTime = getDueCalendarEventReminders(
+      [mutableEv],
+      new Set(),
+      new Date(2027, 4, 10, 10, 0),
+    );
+    expect(dueOnTime.some((d) => d.leadMinutes === 0 && d.body.includes('Đã đến giờ'))).toBe(true);
   });
 
   it('validates Supabase cloud config and deletes local account bucket cleanly', () => {
